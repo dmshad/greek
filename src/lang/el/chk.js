@@ -16,7 +16,7 @@ const CHK=(()=>{
  }
  /* ---- нормализация: регистр, ς/σ, латиница, пунктуация ---- */
  // допустимые варианты написания → основной (после LANG.fold: конечная σ)
- const SPV={'εταιρία':'εταιρεία','συγνώμη':'συγγνώμη','μπύρα':'μπίρα','άνδρασ':'άντρασ','άνδρα':'άντρα','αδελφόσ':'αδερφόσ','αδελφή':'αδερφή','αδελφό':'αδερφό','αδέλφια':'αδέρφια','επτά':'εφτά','οκτώ':'οχτώ','εννέα':'εννιά','χτεσ':'χθεσ','βδομάδα':'εβδομάδα','την':'τη','στην':'στη'};  // τη/την, στη/στην — оба засчитываются
+ const SPV={'εταιρία':'εταιρεία','συγνώμη':'συγγνώμη','μπύρα':'μπίρα','άνδρασ':'άντρασ','άνδρα':'άντρα','αδελφόσ':'αδερφόσ','αδελφή':'αδερφή','αδελφό':'αδερφό','αδέλφια':'αδέρφια','επτά':'εφτά','οκτώ':'οχτώ','εννέα':'εννιά','χτεσ':'χθεσ','βδομάδα':'εβδομάδα'};
  // κι — форма και (перед гласной и в речи): при сравнении это одно слово
  // ответы русскими буквами (задания «Прочитай»): е = э, я = йа = ья, ю = йу, ё = йо; знак ударения не важен
  function cyr(s){if(!/[а-яё]/.test(s))return s;return s.normalize('NFD').replace(/\u0301/g,'').normalize('NFC').replace(/е/g,'э').replace(/ё/g,'йо').replace(/я/g,'йа').replace(/ю/g,'йу').replace(/ь/g,'й').replace(/й+/g,'й');}
@@ -72,6 +72,18 @@ const CHK=(()=>{
   {const s2=dropPron(a,item.ru);if(s2!==null){if(V.includes(s2))return {v:'ok',kind:'exact',best:s2};a=s2;}}
   const an=nsp(a);
   for(const x of V)if(nsp(x)===an)return {v:'typo',kind:'space',best:x,note:'Только пробелы.'};
+  // В эталоне форму артикля уже выбрала nu() по следующему слову.
+  const words=a.split(' ');
+  for(const x of V){
+   const expected=x.split(' ');
+   if(expected.length!==words.length)continue;
+   const i=expected.findIndex((w,j)=>w!==words[j]);
+   if(i<0||!/^σ?την?$/.test(expected[i])||!expected[i+1])continue;
+   const needsNu=expected[i].endsWith('ν');
+   if(words[i]!== (needsNu?expected[i].slice(0,-1):expected[i]+'ν'))continue;
+   if(expected.some((w,j)=>j!==i&&w!==words[j]))continue;
+   return {v:'bad',kind:'article',best:x,note:'Перед «'+LANG.pretty(expected[i+1])+'» пишем «'+expected[i]+'» '+(needsNu?'с':'без')+' конечного ν. Сохраняем ν перед гласными и κ, π, τ, ξ, ψ, μπ, ντ, γκ, τσ, τζ.'};
+  }
   // ловушки: варианты шаблона, совпадающие с эталоном, не считаются
   const TRX=(item.traps||[]).map(tr=>({why:tr.why,xs:expand(tr.a).filter(x=>!V.includes(x))}));
   for(const tr of TRX)for(const x of tr.xs)if(nsp(x)===an){
