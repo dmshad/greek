@@ -141,7 +141,18 @@ const BANK=(()=>{
   r.forEach(x=>used.add(x.id));return r.map(x=>item(x,g));}
  // смешанные: nc из текущей + no из прошлых тем
  function mix(g,prev,used,nc=5,no=5){const taken=new Set(),cur=whole(g,used,nc,taken)||[];const old=prev.filter(has);
-  const o=[];for(let k=0,tries=0;o.length<no&&old.length&&tries<no*6;tries++){const t=old[Math.random()*old.length|0];const a=pick(sh(all(t)),1,used,taken);const x=a[0];if(x){used.add(x.id);o.push(item(x,t));}}
+  // Когда доступна всего одна прошлая тема, её задания могут закончиться раньше текущих.
+  const o=[];
+  for(const repeat of [false,true]){
+   if(o.length>=no)break;
+   if(repeat)for(const t of old)for(const x of all(t))used.delete(x.id);
+   const topics=old.slice();
+   while(o.length<no&&topics.length){
+    const i=Math.random()*topics.length|0,t=topics[i],x=pick(sh(all(t)),1,used,taken)[0];
+    if(!x){topics.splice(i,1);continue;}
+    used.add(x.id);o.push(item(x,t));
+   }
+  }
   return sh([...cur,...o]);}
  // повторение: слоты {t,u} → фраза той модели, иначе любая фраза темы
  function rev(slots,used){const taken=new Set();return slots.map(sl=>{const a=all(sl.t);if(!a.length)return null;

@@ -29,6 +29,8 @@ def add_word(m,r,block):
     words.append({'id':r[0],'ko':el,'tr':r[3],'pr':None,'ru':r[4],'cat':cat,'sub':None,'tag':None,'block':block,
                   'weak':False,'usage':'','notes':[],'rel':[],'roots':[],'forms':None,
                   'ex':[{'ko':a,'ru':b} for a,b in ex],'extra':extra,'alt':getattr(m,'ALT',{}).get(el,[])})
+    hint=getattr(m,'HINTS_RK',{}).get(el)
+    if hint: words[-1]['hintRK']=hint
 for n,k,name in THEMES:
     if k=='С':
         course.append({'id':f'w{n}','k':'w','t':f'Т{n} · {name}','b':BLK[n]})

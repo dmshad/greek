@@ -137,6 +137,21 @@ APP=[
  # озвучка: голос выбирается явно по языку (iOS иначе берёт системный голос — русский)
  ("function say(t){if(!window.speechSynthesis)return;speechSynthesis.cancel();t=String(t||'').replace(/[()]/g,'');const u=new SpeechSynthesisUtterance(t);u.lang=LANG.tts;u.rate=rate();speechSynthesis.speak(u);}",
   "function ttsVoice(){const vs=speechSynthesis.getVoices()||[],L=LANG.tts.toLowerCase().replace('_','-'),p=L.split('-')[0];const m=vs.filter(v=>String(v.lang||'').toLowerCase().replace('_','-').split('-')[0]===p);return m.find(v=>v.lang.toLowerCase().replace('_','-')===L&&v.localService)||m.find(v=>v.lang.toLowerCase().replace('_','-')===L)||m[0]||null;}\ntry{if(window.speechSynthesis){speechSynthesis.getVoices();speechSynthesis.addEventListener('voiceschanged',()=>speechSynthesis.getVoices());}}catch(e){}\nfunction say(t){if(!window.speechSynthesis)return;speechSynthesis.cancel();t=String(t||'').replace(/[()]/g,'');const v=ttsVoice();if(!v&&(speechSynthesis.getVoices()||[]).length){if(!say.w){say.w=1;alert('На устройстве нет греческого голоса. Установи: Настройки → Универсальный доступ → Устный контент → Голоса → Греческий.');}return;}const u=new SpeechSynthesisUtterance(t);if(v)u.voice=v;u.lang=v?v.lang:LANG.tts;u.rate=rate();speechSynthesis.speak(u);}",1),
+ # Подсказки РУС→ГРЕ и выбор тем для смешанных блоков
+ ('function hintRK(w){return ', 'function hintRK(w){if(w.hintRK)return w.hintRK;return ', 1),
+ ('const PREVG=CURG?GTOP.filter(g=>g.n<CURG.n&&(!OFF||BANK.has(g.id))).length:0;', '\n// С темы 6 задания на алфавит и чтение больше не входят в смешанные блоки.\nconst MIX_PREV=CURG?GTOP.filter(g=>g.n<CURG.n&&(CURG.n<6||g.n>3)&&(!OFF||BANK.has(g.id))):[];\nconst PREVG=MIX_PREV.length;', 1),
+ ('const old=GTOP.filter(g=>g.n<CURG.n&&gMod(g).length)', "const old=MIX_PREV.filter(g=>!(st.dir==='kr'&&g.nokr)&&gMod(g).length)", 1),
+ ('allowed:GTOP.filter(g=>g.n<CURG.n).map', "allowed:(st.kind==='mix'?MIX_PREV:GTOP.filter(g=>g.n<CURG.n)).map", 1),
+ ("BANK.mix(CURG.id,GTOP.filter(g=>g.n<CURG.n&&!(st.dir==='kr'&&g.nokr))", "BANK.mix(CURG.id,MIX_PREV.filter(g=>!(st.dir==='kr'&&g.nokr))", 1),
+ (' return L.by[id]||(L.by[id]=', """ // Пересобираем старые смешанные блоки, только если ученик ещё не начал отвечать.
+ const saved=L.by[id];
+ if(saved&&st.kind==='mix'&&CURG.n>=6){
+  for(const [i,block] of Object.entries(saved.bl)){
+   if(saved.res[i]||(saved.ans[i]||[]).some(Boolean))continue;
+   if(block&&block.some(x=>x&&GBY[x.t]&&GBY[x.t].n<=3))delete saved.bl[i];
+  }
+ }
+ return L.by[id]||(L.by[id]=""", 1),
 ]
 SHELL=[
  ("<title>Корейский — справочник</title>","<title>Греческий — справочник</title>",1),

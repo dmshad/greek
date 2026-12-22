@@ -418,7 +418,7 @@ const SYSN={sino:'한자어 — китайское',native:'고유어 — иск
 function wIntroHTML(st){return `<div class="trn"><div class="tmeta">${esc(st.label)} · слова</div><p class="gp">Нажми на слово — прозвучит. Посмотри и послушай все, потом — упражнения.</p>`+
  CURW[st.i].map(w=>`<div class="lw wli" data-say="${esc(w.ko)}"><span class="lwk">${esc(w.ko)}</span> <span class="tr">[${esc(w.tr)}]</span> <span class="wsp">🔊</span><div class="ru">${esc(w.ru)}</div></div>`).join('')+
  `<div class="tbtns">${btn('wgo','К упражнениям',1)}</div></div>`;}
-function hintRK(w){return w.cat==='num'&&w.sub?SYSN[w.sub]:(RUC[w.ru]>1?(SUBN[w.sub]||CATN[w.cat]):'');}
+function hintRK(w){if(w.hintRK)return w.hintRK;return w.cat==='num'&&w.sub?SYSN[w.sub]:(RUC[w.ru]>1?(SUBN[w.sub]||CATN[w.cat]):'');}
 const otherSys=(w,v)=>W.find(x=>x!==w&&x.ru===w.ru&&kn(x.ko)===kn(v));
 const ruT=r=>new Set(r.replace(/\([^)]*\)/g,'').split(/[;,]/).map(s=>s.trim().toLowerCase()).filter(Boolean));
 const otherSyn=(w,v)=>{const A=ruT(w.ru);return W.find(x=>x!==w&&kn(x.ko)===kn(v)&&[...ruT(x.ru)].some(t=>A.has(t)));};
@@ -604,7 +604,10 @@ function newSeries(){const o=GS()||{},d=ST.grd;
  ST.grs[d]={id:Date.now(),kind:'rev',dir:d,plan:planSeries(d==='au'?GAU().sel:null),bi:0,bl:{},ans:{},res:{},lastW:o.lastW||[]};saveST();}
 
 /* --- Урок: этапы и сессии --- */
-const PARTS=CURG&&CURG.parts?CURG.parts:[];const PREVG=CURG?GTOP.filter(g=>g.n<CURG.n&&(!OFF||BANK.has(g.id))).length:0;
+const PARTS=CURG&&CURG.parts?CURG.parts:[];
+// С темы 6 задания на алфавит и чтение больше не входят в смешанные блоки.
+const MIX_PREV=CURG?GTOP.filter(g=>g.n<CURG.n&&(CURG.n<6||g.n>3)&&(!OFF||BANK.has(g.id))):[];
+const PREVG=MIX_PREV.length;
 const LSTG=[...PARTS.map((p,k)=>({id:p.id,kind:'part',label:'Часть '+(k+1),size:5,dir:'rk',extra:1,p})),
  {id:'all',kind:'all',label:'Вся тема',size:8,dir:'rk',extra:1},
  ...(PREVG?[{id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:10,dir:'rk',extra:2}]:[]),
@@ -614,13 +617,21 @@ const LBY=Object.fromEntries(LSTG.map(x=>[x.id,x]));
 function LES(){if(!CURG||!PARTS.length)return null;if(!ST.les||ST.les.g!==CURG.id){ST.lesArc=ST.lesArc||{};if(ST.les&&ST.les.g)ST.lesArc[ST.les.g]=ST.les;ST.les=ST.lesArc[CURG.id]||{g:CURG.id,stage:PARTS[0].id,view:'th',by:{},qa:{},started:false,wp:0,cp:0};delete ST.lesArc[CURG.id];}
  if(!LBY[ST.les.stage]){ST.les.stage=PARTS[0].id;ST.les.view='th';}return ST.les;}
 function lesS(id){const L=LES(),st=LBY[id];if(!L||!st||st.kind==='end')return null;
+ // Пересобираем старые смешанные блоки, только если ученик ещё не начал отвечать.
+ const saved=L.by[id];
+ if(saved&&st.kind==='mix'&&CURG.n>=6){
+  for(const [i,block] of Object.entries(saved.bl)){
+   if(saved.res[i]||(saved.ans[i]||[]).some(Boolean))continue;
+   if(block&&block.some(x=>x&&GBY[x.t]&&GBY[x.t].n<=3))delete saved.bl[i];
+  }
+ }
  return L.by[id]||(L.by[id]={id:'L'+id+'-'+Date.now(),kind:'les',stage:id,dir:st.dir,bi:0,bl:{},ans:{},res:{}});}
 const LS=()=>{const L=LES();return L?lesS(L.stage):null;};
 function lesStatic(s,i){const st=LBY[s.stage],a=st.kind==='part'?(st.p.ex||[]):st.kind==='all'?(CURG.allEx||[]):[];
  const b=a[i];return b?b.map(x=>{const y=normIt(x,CURG.id,x.u);if(/[()\[\]|]/.test(y.ko)){const t=y.ko;y.ko=BANK.show(t);y.alt=[t,...(y.alt||[])];}return y;}):null;}
 function lesPool(st){const pl=st.kind==='part'?new Set([st.p.id]):null,f=partU(CURG,pl);return gMod(CURG).filter(u=>!f||f.u.has(u.id)).map(u=>({t:CURG.id,u:u.id}));}
 function lesGen(s,i){const st=LBY[s.stage],L=LES(),own=lesPool(st);let sl;
- if(st.kind==='mix'){const old=GTOP.filter(g=>g.n<CURG.n&&gMod(g).length);
+ if(st.kind==='mix'){const old=MIX_PREV.filter(g=>!(st.dir==='kr'&&g.nokr)&&gMod(g).length);
   sl=[...rot(own,i*5,5),...shuf(old).slice(0,5).map(g=>{const m=gMod(g);return {t:g.id,u:m[Math.random()*m.length|0].id};})];sl=shuf(sl);}
  else sl=rot(own,i*st.size,st.size);
  const nc=RECENT.size?(st.size===5?2:3):0,cur=[...RECENT].sort();const c=rot(cur,L.cp,nc);L.cp+=nc;
@@ -630,7 +641,7 @@ function lesGen(s,i){const st=LBY[s.stage],L=LES(),own=lesPool(st);let sl;
  const UNF=new Set((CURG.parts||[]).filter(p=>!pl||pl.has(p.id)).flatMap(p=>p.unflag||[]));
  const lead=`Это ${CURG.norev?'практикум (живые ситуации на пройденной грамматике; формулы этикета — только в ситуации, указанной в скобках русской фразы)':'урок по теме '+CURG.n} «${CURG.title}», этап «${st.kind==='part'?st.label+': '+st.p.title:st.label}». `+
   (st.kind==='mix'?'Половина фраз — на модели текущей темы, половина — повторение старых тем (по плану).':'Все фразы отрабатывают модели текущей темы из плана; другие пройденные темы — только как фон.');
- return {sl,prompt:mkGen({dir:s.dir,n:sl.length,sl,w,c,weak:'',lead,unflag:UNF,allowed:GTOP.filter(g=>g.n<CURG.n).map(g=>topicTxt(g)).join('\n')+'\n'+topicTxt(CURG,pl)})};}
+ return {sl,prompt:mkGen({dir:s.dir,n:sl.length,sl,w,c,weak:'',lead,unflag:UNF,allowed:(st.kind==='mix'?MIX_PREV:GTOP.filter(g=>g.n<CURG.n)).map(g=>topicTxt(g)).join('\n')+'\n'+topicTxt(CURG,pl)})};}
 
 /* --- Общий движок блоков --- */
 function exById(sid){return Object.values(ST.grs||{}).find(x=>x.id===sid)||Object.values((ST.les&&ST.les.by)||{}).find(x=>x.id===sid);}
@@ -657,7 +668,7 @@ function bankBlock(s,i){const u=new Set(s.used||[]);let r=null;
  else{const st=LBY[s.stage];if(!st||!CURG)return null;
   if(st.kind==='part')r=BANK.part(CURG.id,st.p.id,i);
   else if(st.kind==='all')r=BANK.whole(CURG.id,u,8);
-  else if(st.kind==='mix')r=BANK.mix(CURG.id,GTOP.filter(g=>g.n<CURG.n&&!(st.dir==='kr'&&g.nokr)).map(g=>g.id),u);}
+  else if(st.kind==='mix')r=BANK.mix(CURG.id,MIX_PREV.filter(g=>!(st.dir==='kr'&&g.nokr)).map(g=>g.id),u);}
  s.used=[...u];return r;}
 function offChk(s,i){exSave();const a=s.ans[i]||[];
  s.res[i]=s.bl[i].map((x,k)=>{const u=(a[k]||'').trim();
