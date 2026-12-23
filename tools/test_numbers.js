@@ -1,0 +1,66 @@
+// Run after tools/data_build.py from the repository root.
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const D = require('../content/el/data.json');
+const core = fs.readFileSync('src/core/app.js','utf8');
+const section = (start,end) => core.slice(core.indexOf(start),core.indexOf(end,core.indexOf(start)));
+const CURG = D.grammar.find(g=>g.id==='g15');
+const words = D.words.filter(w=>w.block==='g15');
+assert.equal(words.length,20);
+assert.ok(words.every(w=>w.cat==='num'&&w.ex.length&&w.tr));
+const noop=()=>{};
+const api=vm.runInNewContext([
+  ...['lang','chk'].map(n=>fs.readFileSync('src/lang/el/'+n+'.js','utf8')),
+  'BANK.build(D);',
+  core.match(/function normIt.*$/m)[0],
+  section('const PARTS=','function lesPool('),
+  section('function bankBlock(','function offChk('),
+  section('function lesHTML()', 'function lesPump('),
+  '({BANK,CHK,LES,LS,lesGo,lesStatic,lesHTML,bankBlock})'
+].join('\n'),{D,CURG,GTOP:D.grammar,GBY:{g15:CURG},OFF:true,ST:{},
+  $:()=>({querySelector:noop}),esc:String,btn:(id,label)=>label,
+  blockHTML:(s,title,foot)=>foot,exSave:noop,saveST:noop,scrollTo:noop,exUpd:noop});
+const {CHK,BANK}=api;
+const tasks=BANK.all('g15');
+assert.equal(tasks.length,90);
+assert.equal(new Set(tasks.map(x=>x.ru)).size,90);
+assert.equal(new Set(tasks.map(x=>BANK.show(x.ko))).size,90);
+let correct=0,errors=0;
+for(const x of tasks){
+  const item=BANK.item(x,'g15');
+  for(const pattern of item.alt)for(const a of CHK.expand(pattern,800,true)){
+    assert.equal(CHK.check(item,a).v,'ok',a);
+    correct++;
+  }
+  for(const trap of item.traps)for(const a of CHK.expand(trap.a,800,true)){
+    const result=CHK.check(item,a);
+    assert.equal(result.v,'bad',a);
+    assert.equal(result.note,trap.why,a);
+    errors++;
+  }
+}
+for(const size of [1,6]){
+  const lesson=api.LES();
+  lesson.started=true;
+  api.lesGo('q1','ex');
+  for(const p of CURG.parts){
+    const s=api.LS();
+    assert.equal(s.stage,p.id);
+    for(let i=0;i<size;i++){
+      s.bi=i;
+      const block=api.lesStatic(s,i);
+      assert.equal(block.length,5);
+      assert.equal(JSON.stringify(block.map(x=>x.ru)),JSON.stringify(p.ex[i].map(x=>x.ru)));
+      s.res[i]=block.map(x=>CHK.check(x,x.ko));
+      assert.ok(s.res[i].every(r=>r.v==='ok'));
+      const html=api.lesHTML();
+      assert.match(html,/Ещё блок/);
+      assert.match(html,/Дальше/);
+    }
+    assert.equal(api.bankBlock(s,6).length,5);
+    api.lesGo(p===CURG.parts.at(-1)?'all':CURG.parts[CURG.parts.indexOf(p)+1].id,'ex');
+  }
+  assert.equal(lesson.stage,'all');
+}
+console.log('90 tasks,',correct,'accepted answers,',errors,'explained errors, short and full routes OK');
