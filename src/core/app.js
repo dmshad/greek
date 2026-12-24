@@ -298,7 +298,6 @@ function offPurge(){let n=0;const S=[...Object.values((ST.les&&ST.les.by)||{}),.
   let st=null;try{st=s.kind==='les'&&LBY[s.stage]?lesStatic(s,+i):null;}catch(e){}
   if(st)continue;delete s.bl[i];if(s.ans)delete s.ans[i];n++;}}
  return n;}
-initST();
 function record(id,r){const s=ST.stats[id]||(ST.stats[id]=[0,0,0]);s[r==='ok'?0:r==='peek'?1:2]++;
  if(CURS.has(id)){const T=(ST.tw=ST.tw||{})[THEME]||(ST.tw[THEME]={}),y=T[id];if(r==='ok'){if(y&&y.on){const c=(y.c||0)+1;T[id]=c>=2?{on:0,c:0}:{on:1,c};}}else T[id]={on:1,c:0};return;}
  const w=BY[id],x=ST.weak[id];
@@ -1391,4 +1390,6 @@ $('offb').onclick=async e=>{e.stopPropagation();
 const HASD=!!(D.dlg&&D.dlg.length);{const b=$('mm').querySelector('[data-m="dlg"]');if(b&&!HASD)b.hidden=true;}
 let A0='dict';try{A0=LSX.getItem('app')||'dict';}catch(e){}if(A0==='dlg'&&!HASD)A0='dict';
 setApp(['gram','train','rev','dlg','wk'].includes(A0)?A0:'dict');
+// Без облака initST сразу проверяет сохранённые ответы через otherSys и kn.
+initST();
 
