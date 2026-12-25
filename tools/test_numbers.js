@@ -5,8 +5,14 @@ const assert = require('node:assert/strict');
 const D = require('../content/el/data.json');
 const core = fs.readFileSync('src/core/app.js','utf8');
 const section = (start,end) => core.slice(core.indexOf(start),core.indexOf(end,core.indexOf(start)));
-const CURG = D.grammar.find(g=>g.id==='g15');
-const words = D.words.filter(w=>w.block==='g15');
+const CURG = D.grammar.find(g=>g.id==='g16');
+const position = D.course.findIndex(s=>s.id==='w15');
+const vocab = D.course[position];
+assert.deepEqual(D.course.slice(position-1,position+2).map(s=>s.id),['g14','w15','g16']);
+assert.equal(vocab.b.length,4);
+for(const b of vocab.b)assert.equal(D.words.filter(w=>w.block===b).length,5);
+assert.ok(!D.course[position+1].b);
+const words = D.words.filter(w=>vocab.b.includes(w.block));
 assert.equal(words.length,20);
 assert.ok(words.every(w=>w.cat==='num'&&w.ex.length&&w.tr));
 const noop=()=>{};
@@ -18,17 +24,17 @@ const api=vm.runInNewContext([
   section('function bankBlock(','function offChk('),
   section('function lesHTML()', 'function lesPump('),
   '({BANK,CHK,LES,LS,lesGo,lesStatic,lesHTML,bankBlock})'
-].join('\n'),{D,CURG,GTOP:D.grammar,GBY:{g15:CURG},OFF:true,ST:{},
+].join('\n'),{D,CURG,GTOP:D.grammar,GBY:{g16:CURG},OFF:true,ST:{},
   $:()=>({querySelector:noop}),esc:String,btn:(id,label)=>label,
   blockHTML:(s,title,foot)=>foot,exSave:noop,saveST:noop,scrollTo:noop,exUpd:noop});
 const {CHK,BANK}=api;
-const tasks=BANK.all('g15');
+const tasks=BANK.all('g16');
 assert.equal(tasks.length,90);
 assert.equal(new Set(tasks.map(x=>x.ru)).size,90);
 assert.equal(new Set(tasks.map(x=>BANK.show(x.ko))).size,90);
 let correct=0,errors=0;
 for(const x of tasks){
-  const item=BANK.item(x,'g15');
+  const item=BANK.item(x,'g16');
   for(const pattern of item.alt)for(const a of CHK.expand(pattern,800,true)){
     assert.equal(CHK.check(item,a).v,'ok',a);
     correct++;

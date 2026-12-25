@@ -12,6 +12,11 @@ def patch(src,rules,name):
         src=src.replace(old,new)
     return src
 APP=[
+ (' const mts=(D.meta', " // До разделения чисел позиция g15 обозначала объединённый урок.\n if(user&&user.cur==='g15')user.cur='w15';\n const mts=(D.meta", 1),
+ (' let fix=false;for(const x of', " if(ST.course&&ST.course.cur==='g15')ST.course.cur='w15';\n if(ST.les&&ST.les.g==='g15'){\n  ST.les.g='g16';\n  for(const s of Object.values(ST.les.by||{})){\n   for(const block of Object.values(s.bl||{}))for(const x of block||[])if(x.t==='g15')x.t='g16';\n  }\n }\n let fix=false;for(const x of", 1),
+ ('  if(b.some(x=>x&&x.bid))continue;', "  if(b.some(x=>x&&x.bid))continue;\n  if(ST.les&&ST.les.g==='g16'&&COURSE.cur==='w15'&&s.kind==='les')continue;", 1),
+ ('function wIntroHTML(st){return', 'function wIntroHTML(st){\n const step=COURSE.steps.find(x=>x.id===(COURSE.view||COURSE.cur));\n const review=st.i===0&&step&&step.review?step.review.map(id=>BY[id]).filter(Boolean):[];\n const cards=words=>words.map(w=>`<div class="lw wli" data-say="${esc(w.ko)}"><span class="lwk">${esc(w.ko)}</span> <span class="tr">[${esc(w.tr)}]</span> <span class="wsp">🔊</span><div class="ru">${esc(w.ru)}</div></div>`).join(\'\');\n return', 1),
+ (' CURW[st.i].map(w=>`<div class="lw wli" data-say="${esc(w.ko)}"><span class="lwk">${esc(w.ko)}</span> <span class="tr">[${esc(w.tr)}]</span> <span class="wsp">🔊</span><div class="ru">${esc(w.ru)}</div></div>`).join(\'\')+', ' (review.length?\'<p class="gp">Вспомни знакомые слова</p>\'+cards(review)+\'<p class="gp">Новые слова</p>\':\'\')+cards(CURW[st.i])+', 1),
  ('\ninitST();\n', '\n', 1),
  ("setApp(['gram','train','rev','dlg','wk'].includes(A0)?A0:'dict');", "setApp(['gram','train','rev','dlg','wk'].includes(A0)?A0:'dict');\n// Без облака initST сразу проверяет сохранённые ответы через otherSys и kn.\ninitST();", 1),
  # сравнение слов: через LANG.fold (ударение строго, ς=σ, регистр, латиница)

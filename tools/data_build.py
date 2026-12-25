@@ -35,9 +35,14 @@ for n,k,name in THEMES:
     if k=='С':
         course.append({'id':f'w{n}','k':'w','t':f'Т{n} · {name}','b':BLK[n]})
         if n not in READY: continue
+        if n >= 15:
+            assert course[-2]['k']=='g' and n-1 in READY, f'Т{n}: проверь чередование и готовность предыдущей темы'
         m=importlib.import_module(f't{n:02d}')
         tw=[r for r in rows if int(r[1])==n]
         assert len(tw)==20,(n,len(tw))
+        review = getattr(m, 'REVIEW', [])
+        assert set(review) <= {w['id'] for w in words}, (n, review)
+        if review: course[-1]['review'] = review
         for j,b in enumerate(BLK[n]):
             order+=1; blocks.append({'id':b,'label':f'Т{n} · {name} · {j+1}','order':order})
         for i,r in enumerate(tw): add_word(m,r,BLK[n][i//5])
@@ -48,6 +53,10 @@ for n,k,name in THEMES:
         course.append(st)
         if n not in READY: continue
         m=importlib.import_module(f't{n:02d}')
+        if n >= 15:
+            assert not tw, f'Т{n}: перенеси новые слова в предшествующую словарную тему'
+            if k != 'П':
+                assert course[-2]['k']=='w' and n-1 in READY, f'Т{n}: сначала нужна готовая словарная тема'
         grammar.append(fixg(m.topic()))
         if tw:
             order+=1; blocks.append({'id':f'g{n}','label':f'Т{n} · {name}','order':order})

@@ -35,8 +35,8 @@ def syll(w):
 def has_acc(w): return '\u0301' in unicodedata.normalize('NFD', w)
 VERB_FULL = 11          # с какой темы у глаголов на -ω все формы настоящего
 CASE_ACC = 13           # винительный ед. ч.
-PL_NOM = 17             # им. п. мн. ч. (м./ж.; ср. — 19)
-PL_ACC = 21
+PL_NOM = 18             # им. п. мн. ч. (м./ж.; ср. — 20)
+PL_ACC = 22
 
 def noun_forms(art, w, n):
     """Формы существительного, доступные к теме n (без ударений)."""
@@ -56,7 +56,7 @@ def noun_forms(art, w, n):
             for e, p in (('α', 'εσ'), ('η', 'εσ')):
                 if b.endswith(e): out.add(b[:-1] + p)
     elif art == 'το':
-        if n >= 19:
+        if n >= 20:
             if b.endswith('ο'): out.add(b[:-1] + 'α')
             if b.endswith('ι'): out.add(b + 'α')
             if b.endswith('μα'): out.add(b + 'τα')
@@ -68,6 +68,22 @@ def verb_forms(w, n):
         s = b[:-1]; out |= {s + e for e in ('εισ', 'ει', 'ουμε', 'ετε', 'ουν', 'ουνε')}
     return out
 
+def vocabulary(n):
+    """Допустимые слова для заданий после Т14. Формы привязаны к словарной записи."""
+    ids = set()
+    for t in READY:
+        if t < n and KIND[t] == 'С':
+            ids.update(getattr(importlib.import_module(f't{t:02d}'), 'REVIEW', []))
+    rows = [r for r in ROWS if int(r[1]) < n and (KIND[int(r[1])] == 'С' or r[0] in ids)]
+    lemmas = {r[2] for r in rows} | {part for r in rows for part in r[2].split(', ')}
+    forms = set()
+    for t in READY:
+        if t > n: break
+        for word, variants in getattr(importlib.import_module(f't{t:02d}'), 'VOCAB_FORMS', {}).items():
+            assert word in lemmas, f'Т{t}: «{word}» не было в предыдущих словарных темах'
+            forms.update(bare(x) for x in variants)
+    return add_lemmas(forms, rows, n, notes=False)
+
 def known(n):
     K = {bare(x) for x in VARIANTS.split()}
     for t in READY:                                   # формы, которые тема даёт «выучить готовыми» (FORMS в tNN.py)
@@ -76,10 +92,13 @@ def known(n):
         if n >= t: K |= {bare(x) for x in words.split()}
     for t, words in ART.items():
         if n >= t: K |= {bare(x) for x in words.split()}
-    for r in ROWS:
+    return add_lemmas(K, ROWS, n)
+
+def add_lemmas(K, rows, n, notes=True):
+    for r in rows:
         if int(r[1]) > n: continue
         lemma, note = r[2], r[5]
-        for t in toks(note): K.add(bare(t))                      # формы из примечаний словаря («мн. τα παιδιά»)
+        for t in toks(note if notes else ""): K.add(bare(t))                      # формы из примечаний словаря («мн. τα παιδιά»)
         parts = [p.strip() for p in re.split(r'[,(]', lemma.replace(')', '')) if p.strip()]
         for p in parts:
             ws = p.split()
@@ -116,7 +135,10 @@ def items(n):
         out.append(('show', 'описание темы', g.get('meaning', ''), ''))
     if hasattr(m, 'bank'):
         for p, a in m.bank().items():
-            for x in a: out.append(('ex', f'банк {p}', x['ko'], x['ru']))
+            for x in a:
+                out.append(('ex', f'банк {p}', x['ko'], x['ru']))
+                if n > 14:
+                    for alt in x.get('alt', []): out.append(('ex', f'банк {p} (вариант)', alt, x['ru']))
     for x in getattr(m, 'ART_MEMO', []):
         out.append(('show', 'памятка: ' + x['title'], x['body'], ''))
         for e in x.get('ex', []): out.append(('show', 'памятка: пример', e['ko'], e['ru']))
@@ -128,9 +150,14 @@ def strip_tpl(s):   # шаблоны эталонов: [a|b] и (x) → все �
 def check(n):
     K = known(n); res = []
     K1 = known(n + 1) if KIND[n] == 'С' else K      # примеры к словам словарной темы могут опираться на следующую грамматику
+    if n > 14 and KIND[n] != 'С': K = vocabulary(n)
     reading = KIND[n] == 'Ч'
     for kind, where, gk, ru in items(n):
         txt = strip_tpl(gk)
+        if kind == 'ex' and n > 14:
+            for word in toks(ru):
+                if bare(word) not in K:
+                    res.append(('ОШИБКА', where, f'нет в предыдущих словарных темах: {word}', ru))
         for t in re.findall(r"[\w']+", txt):
             if re.search(r'[\u0370-\u03ff\u1f00-\u1fff]', t.replace('δ', '').replace('θ', '')) and CY.search(t): res.append(('ОШИБКА', where, f'смешение алфавитов: {t}', gk))
         if kind == 'ex' and gk.strip() in ('', '—', '-'): res.append(('ОШИБКА', where, 'пустой эталон', ru))
@@ -140,14 +167,14 @@ def check(n):
             need = bool(re.match(r'(?:[αεηιοωυάέήίόύώ]|[κπτξψ]|μπ|ντ|γκ)', m.group(3), re.I))
             if need != bool(m.group(2)): res.append(('ОШИБКА' if kind == 'ex' else 'замечание', where, f'-ν: {m.group(0)} → {m.group(1)}{"ν" if need else ""} {m.group(3)}', gk[:140]))
         for t in toks(txt):
-            if t.isupper() and len(t) > 1: continue                       # ЗАГЛАВНЫЕ в заданиях на чтение
+            if t.isupper() and len(t) > 1 and n <= 14: continue                       # ЗАГЛАВНЫЕ в заданиях на чтение
             b = bare(t)
             if kind == 'show' and b in LETTERS: continue                  # буквосочетания в объяснениях: ει, ου…
             if kind == 'show' and (re.search(r'[-‑]' + re.escape(t) + r'\b', gk) or re.search(r'\b' + re.escape(t) + r'[-‑]', gk) or len(t) == 1):
                 continue                                                  # окончания и основы в теории: -ω, γράφ-
             if syll(t) >= 2 and not has_acc(t) and not t.isupper():
                 res.append(('ОШИБКА', where, f'нет ударения: {t}', gk if len(gk) < 140 else gk[:140] + '…'))
-            if t in NAMES or t.capitalize() in NAMES:
+            if (t in NAMES or t.capitalize() in NAMES) and (n <= 14 or kind != 'ex'):
                 if kind == 'ex' and t not in ru and not re.search(r'\(' + re.escape(t[:3]), ru):
                     res.append(('ОШИБКА', where, f'имя без написания в задании: {t}', ru))
                 continue
@@ -169,3 +196,4 @@ if __name__ == '__main__':
             seen.add(k); tot[lvl] += 1
             print(f'  [{lvl}] {where}: {what}\n      {ctx}')
     print(f'\nИтого: ошибок {tot["ОШИБКА"]}, замечаний {tot["замечание"]}')
+    if tot['ОШИБКА']: sys.exit(1)

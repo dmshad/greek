@@ -28,6 +28,8 @@ const COURSE=(()=>{
   let last=null;for(const s of S)if(loaded(s))last=s.id;return last;}
  // выбор ученика (localStorage; синхронизируется из ST.course при загрузке)
  let user=null;try{user=JSON.parse(LSX.getItem(posKey())||'null');}catch(e){}
+ // До разделения чисел позиция g15 обозначала объединённый урок.
+ if(user&&user.cur==='g15')user.cur='w15';
  const mts=(D.meta&&D.meta.posTs)||0;
  let cur=(user&&user.cur&&idxOf(user.cur)>=0&&loaded(S[idxOf(user.cur)])&&(user.ts||0)>=mts)?user.cur:metaPos();
  let idx=idxOf(cur);
@@ -285,6 +287,13 @@ async function initST(){let db=null;try{db=HASC?(DBH||(DBH=await window.claude.u
  if(!REF)TLOCAL=true;
  const best=[rem,loc].filter(Boolean).sort((a,b)=>(b.upd||0)-(a.upd||0))[0];
  if(best)ST=Object.assign({v:1,weak:{},stats:{},sess:null,last:[]},best);
+ if(ST.course&&ST.course.cur==='g15')ST.course.cur='w15';
+ if(ST.les&&ST.les.g==='g15'){
+  ST.les.g='g16';
+  for(const s of Object.values(ST.les.by||{})){
+   for(const block of Object.values(s.bl||{}))for(const x of block||[])if(x.t==='g15')x.t='g16';
+  }
+ }
  let fix=false;for(const x of [...Object.values(ST.rs||{}),ST.rsess,...Object.values((ST.sess&&ST.sess.by)||{})]){const c=x&&x.cur,it=x&&x.q&&x.q[x.pos];
   if(c&&it&&c.st==='shown'&&c.r==='bad'&&BY[it.id]&&otherSys(BY[it.id],c.v)){x.cur={st:'ask',r:null,v:''};fix=true;}}
  if(fix||(REF&&loc&&(!rem||(loc.upd||0)>(rem.upd||0))))saveST();
@@ -295,6 +304,7 @@ async function initST(){let db=null;try{db=HASC?(DBH||(DBH=await window.claude.u
 function offPurge(){let n=0;const S=[...Object.values((ST.les&&ST.les.by)||{}),...Object.values(ST.grs||{})];
  for(const s of S){if(!s||!s.bl)continue;for(const i of Object.keys(s.bl)){const b=s.bl[i];if(!b||(s.res&&s.res[i]))continue;
   if(b.some(x=>x&&x.bid))continue;
+  if(ST.les&&ST.les.g==='g16'&&COURSE.cur==='w15'&&s.kind==='les')continue;
   let st=null;try{st=s.kind==='les'&&LBY[s.stage]?lesStatic(s,+i):null;}catch(e){}
   if(st)continue;delete s.bl[i];if(s.ans)delete s.ans[i];n++;}}
  return n;}
@@ -414,8 +424,12 @@ function updT(focus){const s=SS(),st=STG[s.stage],wk=S.app==='wk',rv=S.app==='re
    $('tbtns').innerHTML=btn('kok','Знал',1)+btn('kno','Не знал');}}
  hh();}
 const SYSN={sino:'한자어 — китайское',native:'고유어 — исконное'};
-function wIntroHTML(st){return `<div class="trn"><div class="tmeta">${esc(st.label)} · слова</div><p class="gp">Нажми на слово — прозвучит. Посмотри и послушай все, потом — упражнения.</p>`+
- CURW[st.i].map(w=>`<div class="lw wli" data-say="${esc(w.ko)}"><span class="lwk">${esc(w.ko)}</span> <span class="tr">[${esc(w.tr)}]</span> <span class="wsp">🔊</span><div class="ru">${esc(w.ru)}</div></div>`).join('')+
+function wIntroHTML(st){
+ const step=COURSE.steps.find(x=>x.id===(COURSE.view||COURSE.cur));
+ const review=st.i===0&&step&&step.review?step.review.map(id=>BY[id]).filter(Boolean):[];
+ const cards=words=>words.map(w=>`<div class="lw wli" data-say="${esc(w.ko)}"><span class="lwk">${esc(w.ko)}</span> <span class="tr">[${esc(w.tr)}]</span> <span class="wsp">🔊</span><div class="ru">${esc(w.ru)}</div></div>`).join('');
+ return `<div class="trn"><div class="tmeta">${esc(st.label)} · слова</div><p class="gp">Нажми на слово — прозвучит. Посмотри и послушай все, потом — упражнения.</p>`+
+ (review.length?'<p class="gp">Вспомни знакомые слова</p>'+cards(review)+'<p class="gp">Новые слова</p>':'')+cards(CURW[st.i])+
  `<div class="tbtns">${btn('wgo','К упражнениям',1)}</div></div>`;}
 function hintRK(w){if(w.hintRK)return w.hintRK;return w.cat==='num'&&w.sub?SYSN[w.sub]:(RUC[w.ru]>1?(SUBN[w.sub]||CATN[w.cat]):'');}
 const otherSys=(w,v)=>W.find(x=>x!==w&&x.ru===w.ru&&kn(x.ko)===kn(v));
