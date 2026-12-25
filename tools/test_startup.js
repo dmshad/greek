@@ -59,7 +59,11 @@ for(const position of ['w15','g15']){
       assert.equal(next('TREADY && CURG.n'),16);
       assert.equal(next('CURW.length'),0);
       assert.equal(next('REG.filter(w=>w.block>=25).length'),20);
-      if(position==='g15')assert.equal(next('LES().by.q1.ans[0][0]'),'μηδέν');
+      if(position==='g15'){
+        assert.equal(next('LES().previous.by.q1.ans[0][0]'),'μηδέν');
+        assert.equal(next('LES().stage'),'q1');
+        assert.equal(next('lesStatic(lesS("q1"),0)[0].ru'),'Один друг');
+      }
     });
   });
 }
@@ -90,3 +94,10 @@ start({sess:{theme:'25,26,27,28',cur:'all',by:{all:prior}}},'w15',read=>{
   assert.equal(read("SS().res['a1-145']"),'ok');
 });
 console.log('Vocabulary lessons contain only new cards, including saved queues');
+
+const one={kind:'les',stage:'q2',bi:0,bl:{0:[{t:'g16',u:'u2',ru:'Один друг',ko:'ένας φίλος'}]},ans:{0:['ένας φίλος']},res:{}};
+start({les:{g:'g16',stage:'q2',view:'ex',started:true,by:{q2:one},qa:{}}},'g16',read=>{
+  assert.equal(read('LES().by.q1.stage'),'q1');
+  assert.equal(read('LES().by.q1.ans[0][0]'),'ένας φίλος');
+  assert.equal(read('LES().by.q1.bl[0][0].u'),'u1');
+});

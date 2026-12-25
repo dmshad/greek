@@ -12,6 +12,22 @@ def patch(src,rules,name):
         src=src.replace(old,new)
     return src
 APP=[
+ (" if(!LBY[ST.les.stage])", """ // В Т16 убран счёт, прежняя вторая часть стала первой.
+ if(CURG.id==='g16'&&CURG.revision===2&&ST.les.revision!==2){
+  const L=ST.les,old=L.by;
+  L.revision=2;
+  if(Object.keys(old).length){
+   const {q2,...retired}=old;
+   L.previous={by:retired,stage:L.stage,qa:L.qa};
+   L.by={};L.qa={};L.stage='q1';L.view='th';
+   if(q2){
+    L.by.q1=q2;q2.stage='q1';
+    for(const block of Object.values(q2.bl||{}))for(const x of block||[])x.u='u1';
+    for(const block of Object.values(q2.res||{}))for(const r of block||[])if(r&&r.x)r.x.u='u1';
+   }
+  }
+ }
+ if(!LBY[ST.les.stage])""", 1),
  (' const mts=(D.meta', " // До разделения чисел позиция g15 обозначала объединённый урок.\n if(user&&user.cur==='g15')user.cur='w15';\n const mts=(D.meta", 1),
  (' let fix=false;for(const x of', " if(ST.course&&ST.course.cur==='g15')ST.course.cur='w15';\n if(ST.les&&ST.les.g==='g15'){\n  ST.les.g='g16';\n  for(const s of Object.values(ST.les.by||{})){\n   for(const block of Object.values(s.bl||{}))for(const x of block||[])if(x.t==='g15')x.t='g16';\n  }\n }\n let fix=false;for(const x of", 1),
  ('  if(b.some(x=>x&&x.bid))continue;', "  if(b.some(x=>x&&x.bid))continue;\n  if(ST.les&&ST.les.g==='g16'&&COURSE.cur==='w15'&&s.kind==='les')continue;", 1),

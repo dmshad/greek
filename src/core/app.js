@@ -628,6 +628,21 @@ const LSTG=[...PARTS.map((p,k)=>({id:p.id,kind:'part',label:'Часть '+(k+1),
  {id:'end',kind:'end',label:'Итог'}];
 const LBY=Object.fromEntries(LSTG.map(x=>[x.id,x]));
 function LES(){if(!CURG||!PARTS.length)return null;if(!ST.les||ST.les.g!==CURG.id){ST.lesArc=ST.lesArc||{};if(ST.les&&ST.les.g)ST.lesArc[ST.les.g]=ST.les;ST.les=ST.lesArc[CURG.id]||{g:CURG.id,stage:PARTS[0].id,view:'th',by:{},qa:{},started:false,wp:0,cp:0};delete ST.lesArc[CURG.id];}
+ // В Т16 убран счёт, прежняя вторая часть стала первой.
+ if(CURG.id==='g16'&&CURG.revision===2&&ST.les.revision!==2){
+  const L=ST.les,old=L.by;
+  L.revision=2;
+  if(Object.keys(old).length){
+   const {q2,...retired}=old;
+   L.previous={by:retired,stage:L.stage,qa:L.qa};
+   L.by={};L.qa={};L.stage='q1';L.view='th';
+   if(q2){
+    L.by.q1=q2;q2.stage='q1';
+    for(const block of Object.values(q2.bl||{}))for(const x of block||[])x.u='u1';
+    for(const block of Object.values(q2.res||{}))for(const r of block||[])if(r&&r.x)r.x.u='u1';
+   }
+  }
+ }
  if(!LBY[ST.les.stage]){ST.les.stage=PARTS[0].id;ST.les.view='th';}return ST.les;}
 function lesS(id){const L=LES(),st=LBY[id];if(!L||!st||st.kind==='end')return null;
  // Пересобираем старые смешанные блоки, только если ученик ещё не начал отвечать.

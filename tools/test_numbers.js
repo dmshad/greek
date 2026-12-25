@@ -32,6 +32,17 @@ const tasks=BANK.all('g16');
 assert.equal(tasks.length,90);
 assert.equal(new Set(tasks.map(x=>x.ru)).size,90);
 assert.equal(new Set(tasks.map(x=>BANK.show(x.ko))).size,90);
+// No vocabulary-only prompts, including in the whole-topic bank.
+for(const task of tasks){
+  assert.ok(BANK.show(task.ko).split(' ').some(w=>!words.some(v=>[v.ko,...v.alt].includes(w))&&!['ή','ένα','ένας','μία','μια'].includes(w)),task.ru);
+  assert.ok(task.traps.length,task.ru);
+}
+for(const task of CURG.parts[1].ex.flat()){
+  assert.match(task.ko,/^(τρεις|τρία|τέσσερις|τέσσερα|δεκατρείς|δεκατρία|δεκατέσσερις|δεκατέσσερα) /);
+}
+for(const task of CURG.parts[2].ex.flat()){
+  assert.ok(task.traps.some(t=>t.why.includes('Подлежащее в')),task.ru);
+}
 let correct=0,errors=0;
 for(const x of tasks){
   const item=BANK.item(x,'g16');
