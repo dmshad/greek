@@ -47,7 +47,8 @@ for(const position of ['w15','g15']){
     assert.equal(read('D.tables.some(t=>t.n===11)'),true);
     assert.equal(read('COURSE.steps[COURSE.idx+1].id'),'g16');
     assert.equal(read('D.grammar.some(g=>g.n===16)'),false);
-    assert.match(read('wIntroHTML(STG.s0)'),/ένας.*ή.*έχω.*μηδέν/);
+    assert.match(read('wIntroHTML(STG.s0)'),/μηδέν/);
+    assert.doesNotMatch(read('wIntroHTML(STG.s0)'),/ένας|έχω|>ή</);
     if(position==='g15'){
       assert.equal(read('ST.les.g'),'g16');
       assert.equal(read('ST.les.by.q1.ans[0][0]'),'μηδέν');
@@ -63,3 +64,29 @@ for(const position of ['w15','g15']){
   });
 }
 console.log('Vocabulary 15, grammar 16 and legacy position OK');
+
+for(const step of JSON.parse(data).course.filter(s=>s.k==='w' && Number(s.id.slice(1))<=15)){
+  start({},step.id,read=>{
+    assert.equal(read('FLOW.join()'),'s0,s1,s2,s3,all,allkr');
+    assert.equal(read('CURS.size'),20);
+    assert.ok(read('STAGES.filter(s=>s.kind==="sec").every(s=>wIntroHTML(s).split("lw wli").length===6)'));
+    for(const id of ['all','allkr']){
+      const ids=read("sessFor('"+id+"').blocks.flat()");
+      assert.equal(ids.length,20);
+      assert.equal(new Set(ids).size,20);
+      assert.ok(ids.every(id=>read('CURS').has(id)));
+    }
+    if(step.id==='w15'){
+      assert.ok(read('buildSeries("rev").flat().every(id=>!CURS.has(id))'));
+      assert.ok(read('REG.some(w=>w.ko==="έχω")'));
+    }
+  });
+}
+const prior={stage:'all',dir:'rk',bn:1,bi:0,pos:1,ph:'q',res:{'a1-145':'ok'},cur:{st:'shown',v:'έχω'},
+  blocks:[['a1-145','a1-096','a1-146']],q:['a1-145','a1-096','a1-146'].map(id=>({id}))};
+start({sess:{theme:'25,26,27,28',cur:'all',by:{all:prior}}},'w15',read=>{
+  assert.equal(read('SS().q[SS().pos].id'),'a1-146');
+  assert.equal(read('SS().cur.st'),'ask');
+  assert.equal(read("SS().res['a1-145']"),'ok');
+});
+console.log('Vocabulary lessons contain only new cards, including saved queues');

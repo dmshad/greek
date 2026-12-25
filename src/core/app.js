@@ -316,7 +316,7 @@ function record(id,r){const s=ST.stats[id]||(ST.stats[id]=[0,0,0]);s[r==='ok'?0:
 const CURB=(()=>{const c=D.meta.currentBlock;return c==null?[]:(Array.isArray(c)?c:[c]);})();
 const CURW=CURB.map(b=>W.filter(w=>w.block===b)),CURS=new Set(CURW.flat().map(w=>w.id)),REG=W.filter(w=>!CURS.has(w.id));
 const STAGES=[...CURB.map((b,i)=>({id:'s'+i,i,label:'Раздел '+(i+1),kind:'sec',dir:'rk'})),
- ...(CURB.length?(REG.length?[{id:'all',label:'Вся тема',kind:'all',dir:'rk'},{id:'mixrk',label:'Смешанные РУС→ГРЕ',kind:'mix',dir:'rk'},{id:'mixkr',label:'Смешанные ГРЕ→РУС',kind:'mix',dir:'kr'}]:[{id:'all',label:'Вся тема РУС→ГРЕ',kind:'all',dir:'rk'},{id:'allkr',label:'Вся тема ГРЕ→РУС',kind:'all',dir:'kr'}]):[])];
+ ...(CURB.length?[{id:'all',label:'Вся тема РУС→ГРЕ',kind:'all',dir:'rk'},{id:'allkr',label:'Вся тема ГРЕ→РУС',kind:'all',dir:'kr'}]:[])];
 const RSTG={id:'rev',label:'Повторение',kind:'rev',dir:'rk'};
 /* Тренировка «плохо помню» (18.10): один блок из всех слов списка в случайном порядке; верные ответы слова из списка не убирают */
 const WSTG={id:'wk',label:'Плохо помню',kind:'wk',dir:'rk'};
@@ -339,20 +339,12 @@ function pick(pool,n,excl){const last=new Set(ST.last||[]);const cand=pool.filte
  while(sum()<need){const c=cats.filter(c=>q[c]<by[c].length).sort((a,b)=>(by[b].length-q[b])-(by[a].length-q[a]))[0];if(!c)break;q[c]++;}
  for(const c of shuf(cats)){const l=by[c];out.push(...[...shuf(l.filter(w=>!last.has(w.id))),...shuf(l.filter(w=>last.has(w.id)))].slice(0,q[c]).map(w=>w.id));}
  return out.slice(0,n);}
-function dobor(n){const out=shuf(REG.filter(WK)).slice(0,n).map(w=>w.id);
- if(out.length<n&&CURB.length){const minO=Math.min(...CURB.map(b=>BL[b].order));
-  for(const b of D.blocks.filter(b=>b.order<minO).sort((a,b)=>b.order-a.order)){
-   for(const w of shuf(W.filter(x=>x.block===b.id)))if(out.length<n&&!out.includes(w.id))out.push(w.id);if(out.length>=n)break;}}
- return out;}
 function chunk(a,k){const r=[];for(let i=0;i<a.length;i+=k)r.push(a.slice(i,i+k));return r;}
 function buildSeries(kind){
  if(kind==='wk')return [shuf(W.filter(WK).map(w=>w.id))];
- if(kind==='all'){const a=shuf([...CURS,...dobor(4)]);return chunk(a,Math.ceil(a.length/Math.ceil(a.length/8)));}
+ if(kind==='all'){const a=shuf([...CURS]);return chunk(a,Math.ceil(a.length/Math.ceil(a.length/8)));}
  if(kind==='rev')return chunk(spread(pick(REG,100,new Set())),10);
- const cur=[...CURS],A=[...cur,...cur,...dobor(10)],B=spread(pick(REG,50,new Set(A))),bl=Array.from({length:10},()=>[]);
- for(const id of shuf(A)){let c=bl.filter(b=>b.length<5&&!b.includes(id));if(!c.length)c=bl.filter(b=>b.length<5);if(!c.length)break;
-  const m=Math.min(...c.map(b=>b.length));const t=c.filter(b=>b.length===m);t[Math.random()*t.length|0].push(id);}
- return bl.map((b,i)=>shuf([...b,...B.slice(i*5,i*5+5)])).filter(b=>b.length);}
+}
 function nextBlock(s){const st=STG[s.stage];let ids;
  if(st.kind==='sec')ids=shuf(CURW[st.i].map(w=>w.id));
  else{if(!s.blocks||s.bi>=s.blocks.length-1){s.blocks=buildSeries(st.kind);s.bi=-1;s.cov=null;}s.bi++;ids=s.blocks[s.bi];}
@@ -363,6 +355,19 @@ function initSess(){if(S.app==='wk'){if(ST.wk&&(!ST.wk.q||ST.wk.q.some(x=>!BY[x.
  ST.rd=ST.rd||'rk';if(!ST.rs[ST.rd])ST.rs[ST.rd]=sessFor('rev',ST.rd);return true;}
  if(!STAGES.length)return false;
  if(!ST.sess||ST.sess.theme!==THEME){ST.sessArc=ST.sessArc||{};if(ST.sess&&ST.sess.theme!=null)ST.sessArc[ST.sess.theme]=ST.sess;ST.sess=ST.sessArc[THEME]||{theme:THEME,cur:STAGES[0].id,by:{}};delete ST.sessArc[THEME];}
+ // В старых сохранениях «Вся тема» включала четыре слова из предыдущих тем.
+ for(const id of ['all','allkr']){
+  const a=ST.sess.by[id];
+  if(!a||!a.blocks||!a.blocks.some(b=>b.some(w=>!CURS.has(w))))continue;
+  a.blocks=a.blocks.map(b=>b.filter(w=>CURS.has(w)));
+  const current=a.q[a.pos];
+  a.pos=a.q.slice(0,a.pos).filter(x=>CURS.has(x.id)).length;
+  a.q=a.q.filter(x=>CURS.has(x.id));
+  if(a.pos>=a.q.length)a.ph='sum';
+  else if(current&&!CURS.has(current.id))a.cur={st:'ask',r:null,v:''};
+  if(a.cov)a.cov=CURS.size;
+ }
+ if(ST.sess.cur==='mixrk'||ST.sess.cur==='mixkr')ST.sess.cur=ST.sess.cur==='mixkr'?'allkr':'all';
  if(!STAGES.some(x=>x.id===ST.sess.cur))ST.sess.cur=STAGES[0].id;
  if(!ST.sess.by[ST.sess.cur])ST.sess.by[ST.sess.cur]=sessFor(ST.sess.cur);return true;}
 const SS=()=>S.app==='wk'?ST.wk:S.app==='rev'?ST.rs[ST.rd]:ST.sess.by[ST.sess.cur];
@@ -393,7 +398,7 @@ function sumHTML(s,st){const ids=s.q.filter(x=>!x.rep).map(x=>x.id),ok=ids.filte
  let h=`<div class="trn"><div class="tmeta">${st.kind==='wk'?'Тренировка «плохо помню» завершена':`Блок ${s.bn} завершён`}</div><div class="tp">${ok} из ${ids.length}</div>`+
   (bd?`<div class="sh2">Ошибки</div>${bd}`:'')+(pk?`<div class="sh2">Подсмотрел / не уверен</div>${pk}`:'');
  if(end&&st.kind==='wk')h+=`<p class="tcov">Все слова списка пройдены. Ответы в этой тренировке не убирают слова из «плохо помню»; ошибка сбрасывает счёт верных ответов.</p><div class="tbtns">${btn('ns','Ещё раз',1)}${btn('wl','К списку')}</div>`;
- else if(end)h+=`<p class="tcov">${st.kind==='all'?'Этап пройден':'Серия завершена'}. Охват: ${s.cov} из ${W.length} слов.</p><div class="tbtns">${btn('ns',st.kind==='all'?'Ещё раз':'Новая серия',1)}</div>`;
+ else if(end)h+=`<p class="tcov">${st.kind==='all'?'Этап пройден':'Серия завершена'}. Охват: ${s.cov} из ${st.kind==='all'?CURS.size:W.length} слов.</p><div class="tbtns">${btn('ns',st.kind==='all'?'Ещё раз':'Новая серия',1)}</div>`;
  else h+=`<div class="tbtns">${btn('nb','Следующий блок',1)}</div>`;
  return h+'</div>';}
 function updT(focus){const s=SS(),st=STG[s.stage],wk=S.app==='wk',rv=S.app==='rev'||wk;
@@ -424,12 +429,8 @@ function updT(focus){const s=SS(),st=STG[s.stage],wk=S.app==='wk',rv=S.app==='re
    $('tbtns').innerHTML=btn('kok','Знал',1)+btn('kno','Не знал');}}
  hh();}
 const SYSN={sino:'한자어 — китайское',native:'고유어 — исконное'};
-function wIntroHTML(st){
- const step=COURSE.steps.find(x=>x.id===(COURSE.view||COURSE.cur));
- const review=st.i===0&&step&&step.review?step.review.map(id=>BY[id]).filter(Boolean):[];
- const cards=words=>words.map(w=>`<div class="lw wli" data-say="${esc(w.ko)}"><span class="lwk">${esc(w.ko)}</span> <span class="tr">[${esc(w.tr)}]</span> <span class="wsp">🔊</span><div class="ru">${esc(w.ru)}</div></div>`).join('');
- return `<div class="trn"><div class="tmeta">${esc(st.label)} · слова</div><p class="gp">Нажми на слово — прозвучит. Посмотри и послушай все, потом — упражнения.</p>`+
- (review.length?'<p class="gp">Вспомни знакомые слова</p>'+cards(review)+'<p class="gp">Новые слова</p>':'')+cards(CURW[st.i])+
+function wIntroHTML(st){return `<div class="trn"><div class="tmeta">${esc(st.label)} · слова</div><p class="gp">Нажми на слово — прозвучит. Посмотри и послушай все, потом — упражнения.</p>`+
+ CURW[st.i].map(w=>`<div class="lw wli" data-say="${esc(w.ko)}"><span class="lwk">${esc(w.ko)}</span> <span class="tr">[${esc(w.tr)}]</span> <span class="wsp">🔊</span><div class="ru">${esc(w.ru)}</div></div>`).join('')+
  `<div class="tbtns">${btn('wgo','К упражнениям',1)}</div></div>`;}
 function hintRK(w){if(w.hintRK)return w.hintRK;return w.cat==='num'&&w.sub?SYSN[w.sub]:(RUC[w.ru]>1?(SUBN[w.sub]||CATN[w.cat]):'');}
 const otherSys=(w,v)=>W.find(x=>x!==w&&x.ru===w.ru&&kn(x.ko)===kn(v));
@@ -460,7 +461,7 @@ function bindT(){
  $('ta').addEventListener('input',()=>{const c=SS().cur;if(c&&c.st==='shown')$('ta').value=c.v||'';});}
 $('tst').onclick=e=>{if(e.target.closest('[data-ws]')&&TREADY)return wSum();const b=e.target.closest('[data-st]');if(b&&TREADY)goStage(b.dataset.st);};
 function wSum(){const T=(ST.tw&&ST.tw[THEME])||{},f=w=>`${w.ko} [${w.tr}] — ${w.ru}`;
- const th=CURW.flat(),tw=th.filter(w=>T[w.id]&&T[w.id].on),rw=REG.filter(WK);
+ const th=CURW.flat(),tw=th.filter(w=>T[w.id]&&T[w.id].on);
  const st=w=>ST.stats[w.id]||[0,0,0],tot=th.reduce((a,w)=>{const s=st(w);return [a[0]+s[0],a[1]+s[1],a[2]+s[2]];},[0,0,0]);
  const done=STAGES.filter(x=>ST.sess&&ST.sess.by&&ST.sess.by[x.id]).map(x=>x.label);
  const t=`ИТОГ СЛОВАРНОЙ ТЕМЫ: блоки ${CURB.join(', ')} (${th.length} слов)
@@ -468,8 +469,7 @@ function wSum(){const T=(ST.tw&&ST.tw[THEME])||{},f=w=>`${w.ko} [${w.tr}] — ${
 Ответы по словам темы: верно ${tot[0]}, подсмотрел ${tot[1]}, ошибка ${tot[2]}
 Плохо помню — слова темы (${tw.length}):
 ${tw.map(f).join('\n')||'—'}
-Плохо помню — остальной словарь (${rw.length}):
-${rw.map(f).join('\n')||'—'}`;
+`;
  document.querySelectorAll('#tst .chip').forEach(x=>x.classList.toggle('on',!!x.dataset.ws));
  $('tcard').hidden=true;$('tsum').hidden=false;$('ta').blur();
  $('tsum').innerHTML=`<div class="trn"><div class="tmeta">Итог словарной темы</div><div class="tp">${th.length-tw.length} из ${th.length}</div>

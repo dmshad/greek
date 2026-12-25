@@ -40,9 +40,13 @@ for n,k,name in THEMES:
         m=importlib.import_module(f't{n:02d}')
         tw=[r for r in rows if int(r[1])==n]
         assert len(tw)==20,(n,len(tw))
-        review = getattr(m, 'REVIEW', [])
-        assert set(review) <= {w['id'] for w in words}, (n, review)
-        if review: course[-1]['review'] = review
+        if n >= 15:
+            assert not hasattr(m, 'REVIEW'), f'Т{n}: в словарной теме только новые слова'
+            seen = {w['ko'].casefold() for w in words}
+            for r in tw:
+                key = r[2].casefold()
+                assert key not in seen, f'Т{n}: повтор словарной карточки {r[2]}'
+                seen.add(key)
         for j,b in enumerate(BLK[n]):
             order+=1; blocks.append({'id':b,'label':f'Т{n} · {name} · {j+1}','order':order})
         for i,r in enumerate(tw): add_word(m,r,BLK[n][i//5])

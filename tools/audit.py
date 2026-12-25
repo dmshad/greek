@@ -70,11 +70,10 @@ def verb_forms(w, n):
 
 def vocabulary(n):
     """Допустимые слова для заданий после Т14. Формы привязаны к словарной записи."""
-    ids = set()
-    for t in READY:
-        if t < n and KIND[t] == 'С':
-            ids.update(getattr(importlib.import_module(f't{t:02d}'), 'REVIEW', []))
-    rows = [r for r in ROWS if int(r[1]) < n and (KIND[int(r[1])] == 'С' or r[0] in ids)]
+    # Служебные слова из уже выпущенных карточек Т5 и Т9.
+    # Их можно применять в грамматике без повторного ввода в словарь.
+    legacy = {'a1-051', 'a1-095', 'a1-096'}  # ή, ένας/μία/ένα, έχω
+    rows = [r for r in ROWS if int(r[1]) < n and (KIND[int(r[1])] == 'С' or r[0] in legacy)]
     lemmas = {r[2] for r in rows} | {part for r in rows for part in r[2].split(', ')}
     forms = set()
     for t in READY:

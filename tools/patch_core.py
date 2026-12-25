@@ -15,8 +15,6 @@ APP=[
  (' const mts=(D.meta', " // До разделения чисел позиция g15 обозначала объединённый урок.\n if(user&&user.cur==='g15')user.cur='w15';\n const mts=(D.meta", 1),
  (' let fix=false;for(const x of', " if(ST.course&&ST.course.cur==='g15')ST.course.cur='w15';\n if(ST.les&&ST.les.g==='g15'){\n  ST.les.g='g16';\n  for(const s of Object.values(ST.les.by||{})){\n   for(const block of Object.values(s.bl||{}))for(const x of block||[])if(x.t==='g15')x.t='g16';\n  }\n }\n let fix=false;for(const x of", 1),
  ('  if(b.some(x=>x&&x.bid))continue;', "  if(b.some(x=>x&&x.bid))continue;\n  if(ST.les&&ST.les.g==='g16'&&COURSE.cur==='w15'&&s.kind==='les')continue;", 1),
- ('function wIntroHTML(st){return', 'function wIntroHTML(st){\n const step=COURSE.steps.find(x=>x.id===(COURSE.view||COURSE.cur));\n const review=st.i===0&&step&&step.review?step.review.map(id=>BY[id]).filter(Boolean):[];\n const cards=words=>words.map(w=>`<div class="lw wli" data-say="${esc(w.ko)}"><span class="lwk">${esc(w.ko)}</span> <span class="tr">[${esc(w.tr)}]</span> <span class="wsp">🔊</span><div class="ru">${esc(w.ru)}</div></div>`).join(\'\');\n return', 1),
- (' CURW[st.i].map(w=>`<div class="lw wli" data-say="${esc(w.ko)}"><span class="lwk">${esc(w.ko)}</span> <span class="tr">[${esc(w.tr)}]</span> <span class="wsp">🔊</span><div class="ru">${esc(w.ru)}</div></div>`).join(\'\')+', ' (review.length?\'<p class="gp">Вспомни знакомые слова</p>\'+cards(review)+\'<p class="gp">Новые слова</p>\':\'\')+cards(CURW[st.i])+', 1),
  ('\ninitST();\n', '\n', 1),
  ("setApp(['gram','train','rev','dlg','wk'].includes(A0)?A0:'dict');", "setApp(['gram','train','rev','dlg','wk'].includes(A0)?A0:'dict');\n// Без облака initST сразу проверяет сохранённые ответы через otherSys и kn.\ninitST();", 1),
  # сравнение слов: через LANG.fold (ударение строго, ς=σ, регистр, латиница)
@@ -71,12 +69,30 @@ APP=[
  ("function tabHi(){if(S.app!=='rev'&&(S.ttab==='n'||S.ttab==='c'))S.ttab='w';",
   "function tabHi(){if((S.app!=='rev'||LANG.noX)&&(S.ttab==='n'||S.ttab==='c'))S.ttab='w';if(LANG.noX&&(S.rtab==='n'||S.rtab==='c'))S.rtab='w';",1),
  ("x.hidden=S.app!=='rev'&&(x.dataset.v==='n'||x.dataset.v==='c')","x.hidden=(S.app!=='rev'||LANG.noX)&&(x.dataset.v==='n'||x.dataset.v==='c')",1),
- # первая словарная тема (пройденных слов ещё нет): вместо «смешанных» — «вся тема» в обе стороны
+ # Словарный урок включает только текущие карточки в обоих направлениях.
  ("...(CURB.length?[{id:'all',label:'Вся тема',kind:'all',dir:'rk'},{id:'mixrk',label:'Смешанные РУС→ГРЕ',kind:'mix',dir:'rk'},{id:'mixkr',label:'Смешанные ГРЕ→РУС',kind:'mix',dir:'kr'}]:[])",
-  "...(CURB.length?(REG.length?[{id:'all',label:'Вся тема',kind:'all',dir:'rk'},{id:'mixrk',label:'Смешанные РУС→ГРЕ',kind:'mix',dir:'rk'},{id:'mixkr',label:'Смешанные ГРЕ→РУС',kind:'mix',dir:'kr'}]:[{id:'all',label:'Вся тема РУС→ГРЕ',kind:'all',dir:'rk'},{id:'allkr',label:'Вся тема ГРЕ→РУС',kind:'all',dir:'kr'}]):[])",1),
+  "...(CURB.length?[{id:'all',label:'Вся тема РУС→ГРЕ',kind:'all',dir:'rk'},{id:'allkr',label:'Вся тема ГРЕ→РУС',kind:'all',dir:'kr'}]:[])",1),
  # «вся тема»: блоки поровну, не больше 8 (20 слов → 7+7+6, а не 8+8+4)
  ("if(kind==='all')return chunk(shuf([...CURS,...dobor(4)]),8);",
-  "if(kind==='all'){const a=shuf([...CURS,...dobor(4)]);return chunk(a,Math.ceil(a.length/Math.ceil(a.length/8)));}",1),
+  "if(kind==='all'){const a=shuf([...CURS]);return chunk(a,Math.ceil(a.length/Math.ceil(a.length/8)));}",1),
+ (" if(!STAGES.some(x=>x.id===ST.sess.cur))ST.sess.cur=STAGES[0].id;", """ // В старых сохранениях «Вся тема» включала четыре слова из предыдущих тем.
+ for(const id of ['all','allkr']){
+  const a=ST.sess.by[id];
+  if(!a||!a.blocks||!a.blocks.some(b=>b.some(w=>!CURS.has(w))))continue;
+  a.blocks=a.blocks.map(b=>b.filter(w=>CURS.has(w)));
+  const current=a.q[a.pos];
+  a.pos=a.q.slice(0,a.pos).filter(x=>CURS.has(x.id)).length;
+  a.q=a.q.filter(x=>CURS.has(x.id));
+  if(a.pos>=a.q.length)a.ph='sum';
+  else if(current&&!CURS.has(current.id))a.cur={st:'ask',r:null,v:''};
+  if(a.cov)a.cov=CURS.size;
+ }
+ if(ST.sess.cur==='mixrk'||ST.sess.cur==='mixkr')ST.sess.cur=ST.sess.cur==='mixkr'?'allkr':'all';
+ if(!STAGES.some(x=>x.id===ST.sess.cur))ST.sess.cur=STAGES[0].id;""",1),
+ ("Охват: ${s.cov} из ${W.length} слов.", "Охват: ${s.cov} из ${st.kind==='all'?CURS.size:W.length} слов.",1),
+ (",rw=REG.filter(WK);",";",1),
+ (r"""Плохо помню — остальной словарь (${rw.length}):
+${rw.map(f).join('\n')||'—'}""","",1),
  # первая грамматическая тема (нет прошлых тем в банке): без «смешанных» — они повторяли бы «всю тему»
  ("const PARTS=CURG&&CURG.parts?CURG.parts:[];",
   "const PARTS=CURG&&CURG.parts?CURG.parts:[];const PREVG=CURG?GTOP.filter(g=>g.n<CURG.n&&(!OFF||BANK.has(g.id))).length:0;",1),
@@ -174,6 +190,9 @@ SHELL=[
 def run():
     app=open(K+'/src/core/app.js',encoding='utf-8').read()
     sh=open(K+'/src/shell.html',encoding='utf-8').read()
+    # Убираем добор и смешанные серии из словарного урока. Повторение остаётся отдельным.
+    app=app[:app.index('function dobor(n)')]+app[app.index('function chunk(a,k)'):]
+    app=app[:app.index(' const cur=[...CURS],A=')]+"}\n"+app[app.index('function nextBlock(s)'):]
     app=patch(app,APP,'app.js'); sh=patch(sh,SHELL,'shell.html')
     open('src/core/app.js','w',encoding='utf-8').write(app)
     open('src/shell.html','w',encoding='utf-8').write(sh)
