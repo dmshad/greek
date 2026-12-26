@@ -18,6 +18,7 @@ APP=[
   if(Object.keys(L.by).length)L.previous={by:L.by,stage:L.stage,qa:L.qa,revision:L.revision};
   Object.assign(L,{revision:CURG.revision,by:{},qa:{},stage:PARTS[0].id,view:'th',started:false});
  }
+ if(L.stage==='allkr'&&!LBY.allkr&&LBY.mixrk){L.stage='mixrk';L.view='ex';}
  if(!LBY[ST.les.stage])""", 1),
  # Новая тема 14. Старый g15 до разделения чисел открывал весь урок чисел.
  ("const COURSE=(()=>{", """const previousTopic=id=>({g14:'g15',w15:'w16',g15:'w16',g16:'g17'})[id]||id;
@@ -106,11 +107,12 @@ const COURSE=(()=>{""",1),
   "function tabHi(){if((S.app!=='rev'||LANG.noX)&&(S.ttab==='n'||S.ttab==='c'))S.ttab='w';if(LANG.noX&&(S.rtab==='n'||S.rtab==='c'))S.rtab='w';",1),
  ("x.hidden=S.app!=='rev'&&(x.dataset.v==='n'||x.dataset.v==='c')","x.hidden=(S.app!=='rev'||LANG.noX)&&(x.dataset.v==='n'||x.dataset.v==='c')",1),
  # При повторном открытии темы исключаем слова из более поздних шагов.
- ("const STAGES=", """const priorBlocks=new Set(COURSE.steps.slice(0,COURSE.idxOf(COURSE.view||COURSE.cur)).flatMap(s=>(s.b||[]).map(String)));
+ ("const STAGES=", """const lessonNumber=COURSE.idxOf(COURSE.view||COURSE.cur)+1;
+const priorBlocks=new Set(COURSE.steps.slice(0,lessonNumber-1).flatMap(s=>(s.b||[]).map(String)));
 const mixWords=REG.filter(w=>priorBlocks.has(String(w.block)));
 const STAGES=""",1),
  ("...(CURB.length?[{id:'all',label:'Вся тема',kind:'all',dir:'rk'},{id:'mixrk',label:'Смешанные РУС→ГРЕ',kind:'mix',dir:'rk'},{id:'mixkr',label:'Смешанные ГРЕ→РУС',kind:'mix',dir:'kr'}]:[])",
-  "...(CURB.length?[{id:'all',label:'Вся тема РУС→ГРЕ',kind:'all',dir:'rk'},{id:'allkr',label:'Вся тема ГРЕ→РУС',kind:'all',dir:'kr'},...(mixWords.length?[{id:'mixrk',label:'Смешанные РУС→ГРЕ',kind:'mix',dir:'rk'},{id:'mixkr',label:'Смешанные ГРЕ→РУС',kind:'mix',dir:'kr'}]:[])]:[])",1),
+  "...(CURB.length?[{id:'all',label:lessonNumber>=14?'Вся тема':'Вся тема РУС→ГРЕ',kind:'all',dir:'rk'},...(lessonNumber>=14?[]:[{id:'allkr',label:'Вся тема ГРЕ→РУС',kind:'all',dir:'kr'}]),...(mixWords.length?[{id:'mixrk',label:'Смешанные РУС→ГРЕ',kind:'mix',dir:'rk'},{id:'mixkr',label:'Смешанные ГРЕ→РУС',kind:'mix',dir:'kr'}]:[])]:[])",1),
  # «вся тема»: блоки поровну, не больше 8 (20 слов → 7+7+6, а не 8+8+4)
  ("if(kind==='all')return chunk(shuf([...CURS,...dobor(4)]),8);",
   "if(kind==='all'){const a=shuf([...CURS]);return chunk(a,Math.ceil(a.length/Math.ceil(a.length/8)));}",1),
@@ -126,6 +128,7 @@ const STAGES=""",1),
   else if(current&&!CURS.has(current.id))a.cur={st:'ask',r:null,v:''};
   if(a.cov)a.cov=CURS.size;
  }
+ if(ST.sess.cur==='allkr'&&!STG.allkr&&STG.mixrk)ST.sess.cur='mixrk';
  if(!STAGES.some(x=>x.id===ST.sess.cur))ST.sess.cur=STAGES[0].id;""",1),
  ("Охват: ${s.cov} из ${W.length} слов.", "Охват: ${s.cov} из ${st.kind==='all'?CURS.size:W.length} слов.",1),
  (",rw=REG.filter(WK);",";",1),
@@ -137,7 +140,7 @@ const mixTopics=dir=>GTOP.filter(g=>CURG&&g.n<CURG.n&&(CURG.n<6||g.n>3)&&
  !(dir==='kr'&&g.nokr)&&(!OFF||BANK.has(g.id)));
 const mixCurrent=i=>i%2?2:3;""",1),
  (""" {id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:10,dir:'rk',extra:2},
- {id:'mixkr',kind:'mix',label:'Смешанные ГРЕ→РУС',size:10,dir:'kr',extra:2},""", """ ...(CURG&&CURG.nokr?[]:[{id:'allkr',kind:'all',label:'Вся тема ГРЕ→РУС',size:5,dir:'kr',extra:1}]),
+ {id:'mixkr',kind:'mix',label:'Смешанные ГРЕ→РУС',size:10,dir:'kr',extra:2},""", """ ...(CURG&&(CURG.nokr||CURG.n>=14)?[]:[{id:'allkr',kind:'all',label:'Вся тема ГРЕ→РУС',size:5,dir:'kr',extra:1}]),
  ...(mixTopics('rk').length?[{id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:5,dir:'rk',extra:1}]:[]),
  ...(CURG&&!CURG.nokr&&mixTopics('kr').length?[{id:'mixkr',kind:'mix',label:'Смешанные ГРЕ→РУС',size:5,dir:'kr',extra:1}]:[]),""",1),
  ("GTOP.filter(g=>g.n<CURG.n&&gMod(g).length)", "mixTopics(st.dir).filter(g=>gMod(g).length)",1),
@@ -208,7 +211,7 @@ const mixCurrent=i=>i%2?2:3;""",1),
  ("S.ttab=lsg('ttab','w');","S.ttab=COURSE.steps[COURSE.idxOf(COURSE.view||COURSE.cur)].k;",1),
  ("$('rtabbar').hidden=!T||a==='wk';","$('rtabbar').hidden=a!=='rev';",1),
  ("st.kind==='all'?(CURG.allEx||[])","st.id==='all'?(CURG.allEx||[])",1),
- ("{id:'all',kind:'all',label:'Вся тема',size:8","{id:'all',kind:'all',label:'Вся тема РУС→ГРЕ',size:8",1),
+ ("{id:'all',kind:'all',label:'Вся тема',size:8","{id:'all',kind:'all',label:CURG&&CURG.n>=14?'Вся тема':'Вся тема РУС→ГРЕ',size:8",1),
  ("'Т'+n+' · '+(g?g.title:s.t)","'Тема '+n+' · '+(s.type==='Ч'?'':'Грамматика · ')+(g?g.title:s.t)",1),
  # Подсказки и заголовки
  ('function hintRK(w){return ', 'function hintRK(w){if(w.hintRK)return w.hintRK;return ', 1),
@@ -251,6 +254,8 @@ function blockHTML(s,title,foot)""",1),
  ("markDiff(fx,u,'gdx'):esc(u||'—')} <span class=\"gvt", "markDiff(fx,u,'gdx'):(rk?esc(u||'—'):'')} <span class=\"gvt",1),
 ]
 SHELL=[
+ ('<button data-m="dict">Словарь</button><button data-m="gram">Грамматика</button><button data-m="train">Тема</button>',
+  '<button data-m="train">Тема</button><button data-m="dict">Словарь</button><button data-m="gram">Грамматика</button>',1),
  ("<title>Корейский — справочник</title>","<title>Греческий — справочник</title>",1),
  ("placeholder=\"Поиск: 어머니, мать, омони\"","placeholder=\"Поиск: μητέρα, мать, митэра\"",1),
  ("<button data-v=\"abc\">가나다</button>","<button data-v=\"abc\">ΑΒΓ</button>",1),

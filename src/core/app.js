@@ -332,10 +332,11 @@ function record(id,r){const s=ST.stats[id]||(ST.stats[id]=[0,0,0]);s[r==='ok'?0:
  else ST.weak[id]={on:1,c:0};}
 const CURB=(()=>{const c=D.meta.currentBlock;return c==null?[]:(Array.isArray(c)?c:[c]);})();
 const CURW=CURB.map(b=>W.filter(w=>w.block===b)),CURS=new Set(CURW.flat().map(w=>w.id)),REG=W.filter(w=>!CURS.has(w.id));
-const priorBlocks=new Set(COURSE.steps.slice(0,COURSE.idxOf(COURSE.view||COURSE.cur)).flatMap(s=>(s.b||[]).map(String)));
+const lessonNumber=COURSE.idxOf(COURSE.view||COURSE.cur)+1;
+const priorBlocks=new Set(COURSE.steps.slice(0,lessonNumber-1).flatMap(s=>(s.b||[]).map(String)));
 const mixWords=REG.filter(w=>priorBlocks.has(String(w.block)));
 const STAGES=[...CURB.map((b,i)=>({id:'s'+i,i,label:'Раздел '+(i+1),kind:'sec',dir:'rk'})),
- ...(CURB.length?[{id:'all',label:'Вся тема РУС→ГРЕ',kind:'all',dir:'rk'},{id:'allkr',label:'Вся тема ГРЕ→РУС',kind:'all',dir:'kr'},...(mixWords.length?[{id:'mixrk',label:'Смешанные РУС→ГРЕ',kind:'mix',dir:'rk'},{id:'mixkr',label:'Смешанные ГРЕ→РУС',kind:'mix',dir:'kr'}]:[])]:[])];
+ ...(CURB.length?[{id:'all',label:lessonNumber>=14?'Вся тема':'Вся тема РУС→ГРЕ',kind:'all',dir:'rk'},...(lessonNumber>=14?[]:[{id:'allkr',label:'Вся тема ГРЕ→РУС',kind:'all',dir:'kr'}]),...(mixWords.length?[{id:'mixrk',label:'Смешанные РУС→ГРЕ',kind:'mix',dir:'rk'},{id:'mixkr',label:'Смешанные ГРЕ→РУС',kind:'mix',dir:'kr'}]:[])]:[])];
 const RSTG={id:'rev',label:'Повторение',kind:'rev',dir:'rk'};
 /* Тренировка «плохо помню» (18.10): один блок из всех слов списка в случайном порядке; верные ответы слова из списка не убирают */
 const WSTG={id:'wk',label:'Плохо помню',kind:'wk',dir:'rk'};
@@ -388,6 +389,7 @@ function initSess(){if(S.app==='wk'){if(ST.wk&&(!ST.wk.q||ST.wk.q.some(x=>!BY[x.
   else if(current&&!CURS.has(current.id))a.cur={st:'ask',r:null,v:''};
   if(a.cov)a.cov=CURS.size;
  }
+ if(ST.sess.cur==='allkr'&&!STG.allkr&&STG.mixrk)ST.sess.cur='mixrk';
  if(!STAGES.some(x=>x.id===ST.sess.cur))ST.sess.cur=STAGES[0].id;
  if(!ST.sess.by[ST.sess.cur])ST.sess.by[ST.sess.cur]=sessFor(ST.sess.cur);return true;}
 const SS=()=>S.app==='wk'?ST.wk:S.app==='rev'?ST.rs[ST.rd]:ST.sess.by[ST.sess.cur];
@@ -646,8 +648,8 @@ const mixTopics=dir=>GTOP.filter(g=>CURG&&g.n<CURG.n&&(CURG.n<6||g.n>3)&&
  !(dir==='kr'&&g.nokr)&&(!OFF||BANK.has(g.id)));
 const mixCurrent=i=>i%2?2:3;
 const LSTG=[...PARTS.map((p,k)=>({id:p.id,kind:'part',label:'Часть '+(k+1),size:5,dir:'rk',extra:1,p})),
- {id:'all',kind:'all',label:'Вся тема РУС→ГРЕ',size:8,dir:'rk',extra:1},
- ...(CURG&&CURG.nokr?[]:[{id:'allkr',kind:'all',label:'Вся тема ГРЕ→РУС',size:5,dir:'kr',extra:1}]),
+ {id:'all',kind:'all',label:CURG&&CURG.n>=14?'Вся тема':'Вся тема РУС→ГРЕ',size:8,dir:'rk',extra:1},
+ ...(CURG&&(CURG.nokr||CURG.n>=14)?[]:[{id:'allkr',kind:'all',label:'Вся тема ГРЕ→РУС',size:5,dir:'kr',extra:1}]),
  ...(mixTopics('rk').length?[{id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:5,dir:'rk',extra:1}]:[]),
  ...(CURG&&!CURG.nokr&&mixTopics('kr').length?[{id:'mixkr',kind:'mix',label:'Смешанные ГРЕ→РУС',size:5,dir:'kr',extra:1}]:[]),
  {id:'end',kind:'end',label:'Итог'}];
@@ -659,6 +661,7 @@ function LES(){if(!CURG||!PARTS.length)return null;if(!ST.les||ST.les.g!==CURG.i
   if(Object.keys(L.by).length)L.previous={by:L.by,stage:L.stage,qa:L.qa,revision:L.revision};
   Object.assign(L,{revision:CURG.revision,by:{},qa:{},stage:PARTS[0].id,view:'th',started:false});
  }
+ if(L.stage==='allkr'&&!LBY.allkr&&LBY.mixrk){L.stage='mixrk';L.view='ex';}
  if(!LBY[ST.les.stage]){ST.les.stage=PARTS[0].id;ST.les.view='th';}return ST.les;}
 function lesS(id){const L=LES(),st=LBY[id];if(!L||!st||st.kind==='end')return null;
  return L.by[id]||(L.by[id]={id:'L'+id+'-'+Date.now(),kind:'les',stage:id,dir:st.dir,bi:0,bl:{},ans:{},res:{}});}

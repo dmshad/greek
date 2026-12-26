@@ -5,6 +5,7 @@ const vm = require('node:vm');
 const html = fs.readFileSync('index.html','utf8');
 const data = html.match(/id="data">([\s\S]*?)<\/script>/)[1];
 const app = html.match(/<script>\s*\n([\s\S]*?)<\/script>/)[1];
+assert.match(html, /id="mm" hidden><button data-m="train">Тема<\/button>/);
 const noop = ()=>{};
 function start(progress, position='w6', inspect, layout=2) {
   const values = new Map([
@@ -72,9 +73,15 @@ console.log('Vocabulary 16, grammar 17 and legacy position OK');
 const loaded=start({},'w2',read=>read('COURSE.steps.map(COURSE.loaded)'));
 for(const step of JSON.parse(data).course.filter((s,i)=>s.k==='w' && loaded[i])){
   start({},step.id,read=>{
-    assert.equal(read('FLOW.join()'),'s0,s1,s2,s3,all,allkr'+(step.id==='w2'?'':',mixrk,mixkr'));
+    const modern=Number(step.id.slice(1))>=14;
+    assert.equal(read('FLOW.join()'),'s0,s1,s2,s3,all'+(modern?'':',allkr')+(step.id==='w2'?'':',mixrk,mixkr'));
     if(step.id!=='w2'){
-      read("goStage('allkr')");
+      if(modern){
+        assert.equal(read('STG.all.label'),'Вся тема');
+        assert.equal(read('STAGES.filter(s=>s.dir==="kr").map(s=>s.id).join()'),'mixkr');
+        start({sess:{theme:step.b.join(),cur:'allkr',by:{}}},step.id,next=>assert.equal(next('SS().stage'),'mixrk'));
+      }
+      read(modern?"goStage('all')":"goStage('allkr')");
       for(const id of ['mixrk','mixkr']){
         read("$('tnx').onclick()");
         assert.equal(read('SS().stage'),id);
@@ -96,7 +103,7 @@ for(const step of JSON.parse(data).course.filter((s,i)=>s.k==='w' && loaded[i]))
     }
     assert.equal(read('CURS.size'),20);
     assert.ok(read('STAGES.filter(s=>s.kind==="sec").every(s=>wIntroHTML(s).split("lw wli").length===6)'));
-    for(const id of ['all','allkr']){
+    for(const id of modern?['all']:['all','allkr']){
       const ids=read("sessFor('"+id+"').blocks.flat()");
       assert.equal(ids.length,20);
       assert.equal(new Set(ids).size,20);
@@ -132,9 +139,16 @@ for(const [i,step] of JSON.parse(data).course.entries()){
     assert.equal(read("S.ttab"),step.k);
     assert.ok(read("$('tsp').textContent").startsWith('Тема '+(i+1)+' · '));
     if(step.k==='g'){
-      assert.equal(read('!!LBY.allkr'),![1,3].includes(i+1));
+      assert.equal(read('!!LBY.allkr'),i+1<14&&![1,3].includes(i+1));
       assert.equal(read("!!LBY.mixrk"),i+1>=3);
       assert.equal(read("!!LBY.mixkr"),i+1>=7);
+      if(i+1>=14){
+        assert.equal(read('LSTG.map(s=>s.id).join()'),read('PARTS.map(p=>p.id).join()')+',all,mixrk,mixkr,end');
+        assert.equal(read('LBY.all.label'),'Вся тема');
+        assert.equal(read('LSTG.filter(s=>s.dir==="kr").map(s=>s.id).join()'),'mixkr');
+        read("LES().started=true;LES().stage='allkr';LES().view='ex'");
+        start(JSON.parse(read('JSON.stringify(ST)')),step.id,next=>assert.equal(next('LES().stage'),'mixrk'));
+      }
       if(i+1>=7){
         assert.equal(read("LSTG.slice(-3).map(s=>s.id).join()"),'mixrk,mixkr,end');
         for(const id of ['mixrk','mixkr']){
@@ -157,7 +171,7 @@ start({les:{g:'g14',stage:'end',by:{},started:true}},'g14',read=>{
   assert.equal(read('LES().stage'),'q1');
   assert.equal(read('COURSE.cur'),'g15');
   assert.ok(read('D.tables.find(t=>t.n===4).parts.some(p=>p.title.startsWith("4г")&&p.rows.length===3)'));
-  read("LES().started=true;lesGo('allkr');genBlock(LS(),0);exUpd()");
+  read("LES().started=true;lesGo('mixkr');genBlock(LS(),0);exUpd()");
   assert.match(read("$('gcard').innerHTML"),/Показать перевод/);
   assert.doesNotMatch(read("$('gcard').innerHTML"),/textarea|Неверно/);
   read("translateCard(LS(),'show')");
