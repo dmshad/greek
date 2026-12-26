@@ -15,7 +15,7 @@ function start(progress, position='w6', inspect, layout=2) {
   const nodes = new Map();
   function node(id) {
     if(!nodes.has(id)) nodes.set(id,{
-      textContent:id==='data'?data:'', innerHTML:'', style:{setProperty:noop},
+      textContent:id==='data'?data:'', innerHTML:'', dataset:{}, style:{setProperty:noop},
       classList:{toggle:noop,add:noop,remove:noop},addEventListener:noop,
       querySelector:node,querySelectorAll:()=>[],scrollIntoView:noop,removeAttribute:noop,focus:noop,blur:noop
     });
@@ -69,9 +69,31 @@ for(const position of ['w15','g15']){
 }
 console.log('Vocabulary 16, grammar 17 and legacy position OK');
 
-for(const step of JSON.parse(data).course.filter(s=>s.k==='w' && Number(s.id.slice(1))<=16)){
+const loaded=start({},'w2',read=>read('COURSE.steps.map(COURSE.loaded)'));
+for(const step of JSON.parse(data).course.filter((s,i)=>s.k==='w' && loaded[i])){
   start({},step.id,read=>{
-    assert.equal(read('FLOW.join()'),'s0,s1,s2,s3,all,allkr');
+    assert.equal(read('FLOW.join()'),'s0,s1,s2,s3,all,allkr'+(step.id==='w2'?'':',mixrk,mixkr'));
+    if(step.id!=='w2'){
+      read("goStage('allkr')");
+      for(const id of ['mixrk','mixkr']){
+        read("$('tnx').onclick()");
+        assert.equal(read('SS().stage'),id);
+        const blocks=read('SS().blocks');
+        assert.equal(blocks.length,6);
+        assert.equal(new Set(blocks.flat()).size,30);
+        blocks.forEach((b,i)=>{
+          assert.equal(b.length,5);
+          assert.equal(b.filter(x=>read('CURS').has(x)).length,i%2?2:3);
+        });
+        start(JSON.parse(read('JSON.stringify(ST)')),step.id,next=>assert.equal(next('SS().stage'),id));
+        for(let i=0;i<6;i++){
+          if(i)read('nextBlock(SS())');
+          read("for(let j=0;j<5;j++)adv(SS(),'ok');updT()");
+          assert.equal(read('SS().ph'),'sum');
+          assert.equal(read("$('tnx').disabled"),false);
+        }
+      }
+    }
     assert.equal(read('CURS.size'),20);
     assert.ok(read('STAGES.filter(s=>s.kind==="sec").every(s=>wIntroHTML(s).split("lw wli").length===6)'));
     for(const id of ['all','allkr']){
@@ -93,7 +115,7 @@ start({sess:{theme:'25,26,27,28',cur:'all',by:{all:prior}}},'w15',read=>{
   assert.equal(read('SS().cur.st'),'ask');
   assert.equal(read("SS().res['a1-145']"),'ok');
 },null);
-console.log('Vocabulary lessons contain only new cards, including saved queues');
+console.log('Vocabulary mixed stages, current-only cards and saved queues OK');
 
 const one={kind:'les',stage:'q2',bi:0,bl:{0:[{t:'g16',u:'u2',ru:'Один друг',ko:'ένας φίλος'}]},ans:{0:['ένας φίλος']},res:{}};
 start({les:{g:'g16',stage:'q2',view:'ex',started:true,by:{q2:one},qa:{}}},'g16',read=>{
@@ -105,13 +127,29 @@ start({les:{g:'g16',stage:'q2',view:'ex',started:true,by:{q2:one},qa:{}}},'g16',
 for(const [i,step] of JSON.parse(data).course.entries()){
   assert.equal(+step.id.slice(1),i+1);
   assert.equal(step.k,i%2?'w':'g');
-  if(i>=17)continue;
+  if(!loaded[i])continue;
   start({},step.id,read=>{
     assert.equal(read("S.ttab"),step.k);
     assert.ok(read("$('tsp').textContent").startsWith('Тема '+(i+1)+' · '));
     if(step.k==='g'){
       assert.equal(read('!!LBY.allkr'),![1,3].includes(i+1));
-      assert.ok(read("LSTG.every(st=>st.kind!=='mix')"));
+      assert.equal(read("!!LBY.mixrk"),i+1>=3);
+      assert.equal(read("!!LBY.mixkr"),i+1>=7);
+      if(i+1>=7){
+        assert.equal(read("LSTG.slice(-3).map(s=>s.id).join()"),'mixrk,mixkr,end');
+        for(const id of ['mixrk','mixkr']){
+          read("LES().started=true;lesGo('"+id+"');genBlock(LS(),0);exUpd()");
+          assert.match(read("$('gcard').innerHTML"),id==='mixkr'?/Показать перевод/:/textarea/);
+          start(JSON.parse(read('JSON.stringify(ST)')),step.id,next=>assert.equal(next('LES().stage'),id));
+          for(let k=0;k<6;k++){
+            read("LS().bi="+k+";genBlock(LS(),LS().bi)");
+            if(id==='mixkr')read("for(let j=0;j<5;j++){translateCard(LS(),'show');translateCard(LS(),'ok')}");
+            else read("LS().ans[LS().bi]=LS().bl[LS().bi].map(x=>x.ko);offChk(LS(),LS().bi)");
+            assert.match(read("$('gcard').innerHTML"),/Ещё блок/);
+            assert.match(read("$('gcard').innerHTML"),id==='mixkr'?/Дальше: Итог/:/Дальше: Смешанные ГРЕ→РУС/);
+          }
+        }
+      }
     }
   });
 }

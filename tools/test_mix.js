@@ -16,8 +16,20 @@ for(const CURG of GTOP){
     section('function bankBlock(', 'function offChk('),
     '({LSTG,LES,lesS,bankBlock})'
   ].join('\n'),{BANK,GTOP,GBY,CURG,OFF:true,ST:{les:{g:CURG.id,stage:'mixkr',by:{}}}});
-  assert.ok(!api.LSTG.some(st=>st.kind==='mix'));
-  assert.ok(!api.LES().stage.startsWith('mix'));
+  const mixed=api.LSTG.filter(st=>st.kind==='mix');
+  assert.equal(mixed.map(st=>st.id).join(),CURG.n<3?'':CURG.n<7?'mixrk':'mixrk,mixkr');
+  for(const st of mixed){
+    const session=api.lesS(st.id);
+    const ids=new Set();
+    for(let i=0;i<7;i++){
+      const block=api.bankBlock(session,i);
+      assert.equal(block.length,5);
+      assert.equal(block.filter(x=>x.t===CURG.id).length,i%2?2:3);
+      assert.ok(block.every(x=>GBY[x.t].n<=CURG.n&&(CURG.n<6||GBY[x.t].n>3)));
+      if(i<6)block.forEach(x=>ids.add(x.bid));
+    }
+    assert.equal(ids.size,30);
+  }
   for(const st of api.LSTG.filter(s=>s.kind==='all')){
     const session=api.lesS(st.id);
     for(let i=0;i<20;i++){
@@ -32,4 +44,4 @@ for(const [ko,ru] of [['τι κάνεις;','Что ты делаешь?'],['τ�
   assert.ok(hint(D.words.find(w=>w.ko===ko)).includes(ru));
 }
 assert.equal(hint(D.words.find(w=>w.ko==='ναι')),'');
-console.log('Current topic only, saved stages and translation hints OK');
+console.log('Mixed and current topic stages and translation hints OK');
