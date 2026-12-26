@@ -5,11 +5,22 @@ const assert = require('node:assert/strict');
 const D = require('../content/el/data.json');
 const core = fs.readFileSync('src/core/app.js','utf8');
 const section = (start,end) => core.slice(core.indexOf(start),core.indexOf(end,core.indexOf(start)));
-for(const id of ['g14','g16']){
+for(const id of ['g15','g17']){
 const CURG = D.grammar.find(g=>g.id===id);
-const position = D.course.findIndex(s=>s.id==='w15');
+const position = D.course.findIndex(s=>s.id==='w16');
 const vocab = D.course[position];
-assert.deepEqual(D.course.slice(position-1,position+2).map(s=>s.id),['g14','w15','g16']);
+const added = D.course[position-2];
+assert.deepEqual(D.course.slice(12,17).map(s=>s.id),['g13','w14','g15','w16','g17']);
+const cards = D.words.filter(w=>added.b.includes(w.block));
+assert.equal(cards.length,20);
+assert.equal(new Set(D.words.map(w=>w.id)).size,D.words.length);
+for(const card of cards){
+  assert.ok(card.ex.length&&card.tr);
+  assert.equal(D.words.filter(w=>w.ko===card.ko).length,1);
+}
+assert.equal(D.words.find(w=>w.id==='a1-145').ko,'μηδέν');
+assert.equal(D.words.find(w=>w.id==='a1-165').ko,'το διαβατήριο');
+assert.deepEqual(D.course.slice(position-1,position+2).map(s=>s.id),['g15','w16','g17']);
 assert.equal(vocab.b.length,4);
 for(const b of vocab.b)assert.equal(D.words.filter(w=>w.block===b).length,5);
 assert.ok(!D.course[position+1].b);
@@ -30,7 +41,7 @@ const api=vm.runInNewContext([
   blockHTML:(s,title,foot)=>foot,exSave:noop,saveST:noop,scrollTo:noop,exUpd:noop});
 const {CHK,BANK}=api;
 const tasks=BANK.all(id);
-const count=id==='g14'?90:60;
+const count=id==='g15'?90:60;
 assert.equal(tasks.length,count);
 assert.ok(tasks.every(t=>!/[α-ω]/.test(t.ru)));
 assert.equal(CURG.parts.length,count/30);
@@ -41,16 +52,26 @@ for(const task of tasks){
   assert.ok(BANK.show(task.ko).split(' ').some(w=>!words.some(v=>[v.ko,...v.alt].includes(w))&&!['ή','ένα','ένας','μία','μια'].includes(w)),task.ru);
   assert.ok(task.traps.length,task.ru);
 }
-if(id==='g16')for(const task of CURG.parts[0].ex.flat()){
+if(id==='g17')for(const task of CURG.parts[0].ex.flat()){
   assert.match(task.ko,/^(τρεις|τρία|τέσσερις|τέσσερα|δεκατρείς|δεκατρία|δεκατέσσερις|δεκατέσσερα) /);
 }
-if(id==='g16')for(const task of CURG.parts[1].ex.flat()){
+if(id==='g17')for(const task of CURG.parts[1].ex.flat()){
   assert.ok(task.traps.some(t=>t.why.includes('Подлежащее в')),task.ru);
+}
+if(id==='g17'){
+  const forms=CURG.parts[0].ex.flat().map(x=>x.ko.split(' ')[0]);
+  assert.equal(new Set(forms).size,8);
+  for(const form of new Set(forms))assert.ok(forms.filter(w=>w===form).length>=3);
+  assert.notEqual(CHK.check(BANK.item(tasks[0],id),'Εσύ τρεις σκύλοι').v,'ok');
 }
 let correct=0,errors=0;
 for(const x of tasks){
   const item=BANK.item(x,id);
   if(item.ko.includes('γυρίζουν'))assert.equal(CHK.check(item,item.ko.replace('γυρίζουν','επιστρέφουν')).v,'ok');
+  if(item.ko.includes('δουλεύουν')){
+    const synonym=item.ko.includes('φορτιστές')?'λειτουργούν':'εργάζονται';
+    assert.equal(CHK.check(item,item.ko.replace('δουλεύουν',synonym)).v,'ok');
+  }
   for(const pattern of item.alt)for(const a of CHK.expand(pattern,800,true)){
     assert.equal(CHK.check(item,a).v,'ok',a);
     correct++;

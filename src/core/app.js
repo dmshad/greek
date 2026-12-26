@@ -16,6 +16,10 @@ let LSK=OFFT?'trainer_off':'trainer';
 /*@ENGINE@*/
 const D=JSON.parse(document.getElementById('data').textContent);
 /* ===== Курс: последовательность тем, позиция, скрытие будущего ===== */
+const previousTopic=id=>({g14:'g15',w15:'w16',g15:'w16',g16:'g17'})[id]||id;
+function updatePosition(pos){
+ if(pos&&pos.cur&&!pos.layout){pos.cur=previousTopic(pos.cur);pos.layout=2;}
+}
 const COURSE=(()=>{
  const S=D.course||[];const posKey=()=>'coursePos_'+LSK;
  const gIds=new Set((D.grammar||[]).map(g=>g.id)),bIds=new Set((D.blocks||[]).map(b=>String(b.id)));
@@ -28,8 +32,7 @@ const COURSE=(()=>{
   let last=null;for(const s of S)if(loaded(s))last=s.id;return last;}
  // выбор ученика (localStorage; синхронизируется из ST.course при загрузке)
  let user=null;try{user=JSON.parse(LSX.getItem(posKey())||'null');}catch(e){}
- // До разделения чисел позиция g15 обозначала объединённый урок.
- if(user&&user.cur==='g15')user.cur='w15';
+ updatePosition(user);
  const mts=(D.meta&&D.meta.posTs)||0;
  let cur=(user&&user.cur&&idxOf(user.cur)>=0&&loaded(S[idxOf(user.cur)])&&(user.ts||0)>=mts)?user.cur:metaPos();
  let idx=idxOf(cur);
@@ -58,7 +61,8 @@ const COURSE=(()=>{
  }
 // повтор пройденной темы: временно делает её «темой урока», текущая позиция не меняется
  const vKey=()=>'courseView_'+LSK;let view=null;
- if(on){try{view=LSX.getItem(vKey())||null;}catch(e){}
+ if(on){try{view=LSX.getItem(vKey())||null;
+   if(view)view=view.startsWith('2:')?view.slice(2):previousTopic(view);}catch(e){}
   const vi=view?idxOf(view):-1;
   if(vi<0||vi>=idx||!loaded(S[vi]))view=null;
   else{const vs=S[vi];
@@ -66,14 +70,14 @@ const COURSE=(()=>{
      if(!g.parts||!g.parts.length)g.parts=[{id:'_',title:'Вся тема',intro:g.meaning||'',schema:(g.schema||[]).map((_,i)=>i),
        sections:(g.sections||[]).map(x=>x.id),usage:(g.usage||[]).map(x=>x.id),ex:[]}];}}
    else D.meta.currentBlock=vs.b.length===1?vs.b[0]:vs.b.slice();}}
- function setView(id){try{id?LSX.setItem(vKey(),id):LSX.removeItem(vKey());}catch(e){}}
+ function setView(id){try{id?LSX.setItem(vKey(),'2:'+id):LSX.removeItem(vKey());}catch(e){}}
  // прогресс (с 03.10): пройденные шаги курса / все шаги курса — словарные, грамматические, практикумы, доп. темы на равных
  function stat(){if(!on)return null;const pb=new Set(S.slice(0,idx).filter(s=>s.k==='w').flatMap(s=>(s.b||[]).map(String)));
   const nw=D.words.filter(w=>pb.has(String(w.block))).length;
   const done=idx,total=S.length,pct=Math.round(done/total*100);return {words:nw,done,total,pct,themes:done,half:0};}
  function status(s){const i=idxOf(s.id);return !loaded(s)?'soon':i<idx?'done':i===idx?'cur':'ahead';}
  // смена позиции: сохраняется и применяется перезапуском
- function set(id){const i=idxOf(id);if(i<0||!loaded(S[i]))return false;const v={cur:id,ts:Date.now()};
+ function set(id){const i=idxOf(id);if(i<0||!loaded(S[i]))return false;const v={cur:id,ts:Date.now(),layout:2};
   try{LSX.setItem(posKey(),JSON.stringify(v));}catch(e){}if(typeof ST==='object'){ST.course=v;try{saveST();}catch(e){}}return true;}
  // после загрузки состояния: если в ST выбор новее — применить
  function sync(st){if(!on||!st||!st.course||!st.course.cur)return false;const c=st.course,i=idxOf(c.cur);
@@ -287,12 +291,25 @@ async function initST(){let db=null;try{db=HASC?(DBH||(DBH=await window.claude.u
  if(!REF)TLOCAL=true;
  const best=[rem,loc].filter(Boolean).sort((a,b)=>(b.upd||0)-(a.upd||0))[0];
  if(best)ST=Object.assign({v:1,weak:{},stats:{},sess:null,last:[]},best);
- if(ST.course&&ST.course.cur==='g15')ST.course.cur='w15';
- if(ST.les&&ST.les.g==='g15'){
-  ST.les.g='g16';
-  for(const s of Object.values(ST.les.by||{})){
-   for(const block of Object.values(s.bl||{}))for(const x of block||[])if(x.t==='g15')x.t='g16';
+ updatePosition(ST.course);
+ if(!ST.layout){
+  const grammar=id=>id==='g15'?'g17':previousTopic(id);
+  const move=x=>{if(x&&x.t)x.t=grammar(x.t);};
+  function moveSession(s){
+   if(!s)return;
+   for(const p of s.plan||[])for(const x of p.sl||[])move(x);
+   for(const block of Object.values(s.bl||{}))for(const x of block||[])move(x);
+   for(const block of Object.values(s.res||{}))for(const r of block||[])if(r)move(r.x);
   }
+  for(const l of [ST.les,...Object.values(ST.lesArc||{})])if(l){
+   l.g=grammar(l.g);
+   for(const s of Object.values(l.by||{}))moveSession(s);
+  }
+  if(ST.lesArc)ST.lesArc=Object.fromEntries(Object.values(ST.lesArc).map(l=>[l.g,l]));
+  for(const s of [ST.gr,...Object.values(ST.grs||{})])moveSession(s);
+  for(const x of ST.disp||[])move(x);
+  if(ST.grau&&Array.isArray(ST.grau.sel))ST.grau.sel=ST.grau.sel.map(n=>+grammar('g'+n).slice(1));
+  ST.layout=2;
  }
  let fix=false;for(const x of [...Object.values(ST.rs||{}),ST.rsess,...Object.values((ST.sess&&ST.sess.by)||{})]){const c=x&&x.cur,it=x&&x.q&&x.q[x.pos];
   if(c&&it&&c.st==='shown'&&c.r==='bad'&&BY[it.id]&&otherSys(BY[it.id],c.v)){x.cur={st:'ask',r:null,v:''};fix=true;}}
@@ -304,7 +321,7 @@ async function initST(){let db=null;try{db=HASC?(DBH||(DBH=await window.claude.u
 function offPurge(){let n=0;const S=[...Object.values((ST.les&&ST.les.by)||{}),...Object.values(ST.grs||{})];
  for(const s of S){if(!s||!s.bl)continue;for(const i of Object.keys(s.bl)){const b=s.bl[i];if(!b||(s.res&&s.res[i]))continue;
   if(b.some(x=>x&&x.bid))continue;
-  if(ST.les&&ST.les.g==='g16'&&COURSE.cur==='w15'&&s.kind==='les')continue;
+  if(s.kind==='les'&&ST.les&&ST.les.g!==D.meta.currentGrammar)continue;
   let st=null;try{st=s.kind==='les'&&LBY[s.stage]?lesStatic(s,+i):null;}catch(e){}
   if(st)continue;delete s.bl[i];if(s.ans)delete s.ans[i];n++;}}
  return n;}

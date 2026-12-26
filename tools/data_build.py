@@ -20,6 +20,9 @@ exec(open(R+'/content/el/vocab/themes.py',encoding='utf-8').read())
 READY={n for n,k,_ in THEMES if os.path.exists(f'{R}/content/el/topics/t{n:02d}.py')}
 rows=list(csv.reader(open(R+'/content/el/vocab_a1.tsv',encoding='utf-8'),delimiter='\t'))[1:]
 VOC=[n for n,k,_ in THEMES if k=='С']
+# Блоки 25–28 уже хранят ответы к числам на устройствах учеников.
+assert VOC[6:8] == [14,16]
+VOC[6:8] = [16,14]
 BLK={n:[i*4+j+1 for j in range(4)] for i,n in enumerate(VOC)}   # 4 блока по 5 слов на словарную тему
 course,blocks,words,grammar,bank=[],[],[],[],{}
 order=0
@@ -35,12 +38,12 @@ for n,k,name in THEMES:
     if k=='С':
         course.append({'id':f'w{n}','k':'w','t':f'Тема {n} · Слова · {name}','b':BLK[n]})
         if n not in READY: continue
-        if n >= 15:
+        if n >= 14:
             assert course[-2]['k']=='g' and n-1 in READY, f'Т{n}: проверь чередование и готовность предыдущей темы'
         m=importlib.import_module(f't{n:02d}')
         tw=[r for r in rows if int(r[1])==n]
         assert len(tw)==20,(n,len(tw))
-        if n >= 15:
+        if n >= 14:
             assert not hasattr(m, 'REVIEW'), f'Т{n}: в словарной теме только новые слова'
             seen = {w['ko'].casefold() for w in words}
             for r in tw:
@@ -57,7 +60,7 @@ for n,k,name in THEMES:
         course.append(st)
         if n not in READY: continue
         m=importlib.import_module(f't{n:02d}')
-        if n >= 15:
+        if n >= 14:
             assert not tw, f'Т{n}: перенеси новые слова в предшествующую словарную тему'
             if k != 'П':
                 assert course[-2]['k']=='w' and n-1 in READY, f'Т{n}: сначала нужна готовая словарная тема'

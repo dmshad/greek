@@ -35,8 +35,8 @@ def syll(w):
 def has_acc(w): return '\u0301' in unicodedata.normalize('NFD', w)
 VERB_FULL = 11          # с какой темы у глаголов на -ω все формы настоящего
 CASE_ACC = 13           # винительный ед. ч.
-PL_NOM = 14             # именительный множественного числа
-PL_ACC = 22
+PL_NOM = 15             # именительный множественного числа
+PL_ACC = 23
 
 def noun_forms(art, w, n):
     """Формы существительного, доступные к теме n (без ударений)."""
@@ -81,6 +81,11 @@ def vocabulary(n):
         for word, variants in getattr(importlib.import_module(f't{t:02d}'), 'VOCAB_FORMS', {}).items():
             assert word in lemmas, f'Т{t}: «{word}» не было в предыдущих словарных темах'
             forms.update(bare(x) for x in variants)
+    # Служебные слова и артикли, объяснённые в грамматике прошлых уроков.
+    for source in (ART, FIXED):
+        for topic, words in source.items():
+            if topic < n: forms.update(bare(w) for w in words.split())
+    forms.update(bare(w) for w in 'πού δεν μου σου του της μας σας τους'.split())
     return add_lemmas(forms, rows, n, notes=False)
 
 def known(n):

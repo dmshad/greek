@@ -22,9 +22,40 @@ APP=[
   L.stage=L.stage==='mixkr'&&!CURG.nokr?'allkr':'all';L.view='ex';
  }
  if(!LBY[ST.les.stage])""", 1),
- (' const mts=(D.meta', " // До разделения чисел позиция g15 обозначала объединённый урок.\n if(user&&user.cur==='g15')user.cur='w15';\n const mts=(D.meta", 1),
- (' let fix=false;for(const x of', " if(ST.course&&ST.course.cur==='g15')ST.course.cur='w15';\n if(ST.les&&ST.les.g==='g15'){\n  ST.les.g='g16';\n  for(const s of Object.values(ST.les.by||{})){\n   for(const block of Object.values(s.bl||{}))for(const x of block||[])if(x.t==='g15')x.t='g16';\n  }\n }\n let fix=false;for(const x of", 1),
- ('  if(b.some(x=>x&&x.bid))continue;', "  if(b.some(x=>x&&x.bid))continue;\n  if(ST.les&&ST.les.g==='g16'&&COURSE.cur==='w15'&&s.kind==='les')continue;", 1),
+ # Новая тема 14. Старый g15 до разделения чисел открывал весь урок чисел.
+ ("const COURSE=(()=>{", """const previousTopic=id=>({g14:'g15',w15:'w16',g15:'w16',g16:'g17'})[id]||id;
+function updatePosition(pos){
+ if(pos&&pos.cur&&!pos.layout){pos.cur=previousTopic(pos.cur);pos.layout=2;}
+}
+const COURSE=(()=>{""",1),
+ (" const mts=(D.meta", " updatePosition(user);\n const mts=(D.meta",1),
+ ("const v={cur:id,ts:Date.now()}", "const v={cur:id,ts:Date.now(),layout:2}",1),
+ ("view=LSX.getItem(vKey())||null;", """view=LSX.getItem(vKey())||null;
+   if(view)view=view.startsWith('2:')?view.slice(2):previousTopic(view);""",1),
+ ("LSX.setItem(vKey(),id)","LSX.setItem(vKey(),'2:'+id)",1),
+ (" let fix=false;for(const x of", """ updatePosition(ST.course);
+ if(!ST.layout){
+  const grammar=id=>id==='g15'?'g17':previousTopic(id);
+  const move=x=>{if(x&&x.t)x.t=grammar(x.t);};
+  function moveSession(s){
+   if(!s)return;
+   for(const p of s.plan||[])for(const x of p.sl||[])move(x);
+   for(const block of Object.values(s.bl||{}))for(const x of block||[])move(x);
+   for(const block of Object.values(s.res||{}))for(const r of block||[])if(r)move(r.x);
+  }
+  for(const l of [ST.les,...Object.values(ST.lesArc||{})])if(l){
+   l.g=grammar(l.g);
+   for(const s of Object.values(l.by||{}))moveSession(s);
+  }
+  if(ST.lesArc)ST.lesArc=Object.fromEntries(Object.values(ST.lesArc).map(l=>[l.g,l]));
+  for(const s of [ST.gr,...Object.values(ST.grs||{})])moveSession(s);
+  for(const x of ST.disp||[])move(x);
+  if(ST.grau&&Array.isArray(ST.grau.sel))ST.grau.sel=ST.grau.sel.map(n=>+grammar('g'+n).slice(1));
+  ST.layout=2;
+ }
+ let fix=false;for(const x of""",1),
+ ("  if(b.some(x=>x&&x.bid))continue;", """  if(b.some(x=>x&&x.bid))continue;
+  if(s.kind==='les'&&ST.les&&ST.les.g!==D.meta.currentGrammar)continue;""",1),
  ('\ninitST();\n', '\n', 1),
  ("setApp(['gram','train','rev','dlg','wk'].includes(A0)?A0:'dict');", "setApp(['gram','train','rev','dlg','wk'].includes(A0)?A0:'dict');\n// Без облака initST сразу проверяет сохранённые ответы через otherSys и kn.\ninitST();", 1),
  # сравнение слов: через LANG.fold (ударение строго, ς=σ, регистр, латиница)

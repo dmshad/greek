@@ -18,7 +18,11 @@ for l in open(V+'words.txt'):
     rows.append([int(th),el,tr,ru,note,fl])
 order={n:i for i,(n,_,_) in enumerate(THEMES)}
 rows.sort(key=lambda r:order[r[0]])
+assert [r[0] for r in rows[144:184]] == [14]*20 + [16]*20, 'Проверь постоянные ID слов тем 14 и 16'
 with open('content/el/vocab_a1.tsv','w',newline='') as f:
     w=csv.writer(f,delimiter='\t'); w.writerow(['id','тема','слово','транскрипция','перевод','формы/примечание','флаги'])
-    for i,r in enumerate(rows,1): w.writerow([f'a1-{i:03d}']+r)
+    # Сохраняем ID выпущенных карточек чисел после вставки нового словаря.
+    for i,r in enumerate(rows,1):
+        stable = i + {14:20,16:-20}.get(r[0],0)
+        w.writerow([f'a1-{stable:03d}']+r)
 print(len(rows))

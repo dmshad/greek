@@ -67,11 +67,20 @@ const CHK=(()=>{
    return {v:'ok',kind:'opt',best:R[0].r.best,note:'Верно: часть в скобках здесь необязательна.'};}
   let a=norm(raw);
   const V=[];for(const t of [item.ko,...(item.alt||[])])for(const x of expand(t))if(!V.includes(x))V.push(x);
-  // Вариант «возвращаются» принимаем без добавления новой лексики в задания.
-  if(a.includes('επιστρέφουν')&&(item.t==='g14'||item.t==='g16')&&V.includes(a.replace(/(^| )επιστρέφουν(?= |$)/g,'$1γυρίζουν')))return {v:'ok',kind:'exact',best:a};
+  // В этих уроках подлежащее выражено существительным, а τρεις не глагол на -εις.
+  const explicitSubject=item.t==='g15'||item.t==='g17';
+  if(explicitSubject){
+   // Дополнительные переводы принимаем только в соответствующем контексте.
+   const alternatives={'επιστρέφουν':'γυρίζουν','ζουν':'μένουν','μελετούν':'μαθαίνουν',
+    'μητέρεσ':'μαμάδεσ','μάνεσ':'μαμάδεσ','μαμά':'μητέρα','μάνα':'μητέρα'};
+   alternatives[item.ko.includes('φορτιστές')?'λειτουργούν':'εργάζονται']='δουλεύουν';
+   let equivalent=a.split(' ').map(w=>alternatives[w]||w).join(' ');
+   if(item.ko.includes('πίνακ'))equivalent=equivalent.replace(/(^| )σχολικοί (?=πίνακε[σς]|πίνακέ[σς])/g,'$1');
+   if(V.includes(equivalent))return {v:'ok',kind:'exact',best:a};
+  }
   if(V.includes(a))return {v:'ok',kind:'exact',best:a};
   // местоимение-подлежащее εγώ, εσύ, εμείς, εσείς можно добавить (в начале части фразы или в конце), если лицо глагола совпадает
-  {const s2=dropPron(a,item.ru);if(s2!==null){if(V.includes(s2))return {v:'ok',kind:'exact',best:s2};a=s2;}}
+  if(!explicitSubject){const s2=dropPron(a,item.ru);if(s2!==null){if(V.includes(s2))return {v:'ok',kind:'exact',best:s2};a=s2;}}
   const an=nsp(a);
   for(const x of V)if(nsp(x)===an)return {v:'typo',kind:'space',best:x,note:'Только пробелы.'};
   // В эталоне форму артикля уже выбрала nu() по следующему слову.

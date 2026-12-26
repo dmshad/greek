@@ -6,9 +6,9 @@ const html = fs.readFileSync('index.html','utf8');
 const data = html.match(/id="data">([\s\S]*?)<\/script>/)[1];
 const app = html.match(/<script>\s*\n([\s\S]*?)<\/script>/)[1];
 const noop = ()=>{};
-function start(progress, position='w6', inspect) {
+function start(progress, position='w6', inspect, layout=2) {
   const values = new Map([
-    ['el:app','train'], ['el:coursePos_trainer',JSON.stringify({cur:position,ts:Date.now()})],
+    ['el:app','train'], ['el:coursePos_trainer',JSON.stringify({cur:position,ts:Date.now(),layout})],
     ['el:trainer',JSON.stringify(progress)]
   ]);
   const localStorage = {getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
@@ -41,35 +41,35 @@ const old = {course:{cur:'g15'},les:{g:'g15',stage:'q1',started:true,view:'ex',b
 }}};
 for(const position of ['w15','g15']){
   start(position==='g15'?old:{},position,read=>{
-    assert.equal(read('TREADY && COURSE.cur'),'w15');
+    assert.equal(read('TREADY && COURSE.cur'),'w16');
     assert.equal(read('CURG'),null);
     assert.equal(read('CURW.map(a=>a.length).join()'),'5,5,5,5');
     assert.equal(read('D.tables.some(t=>t.n===11)'),true);
-    assert.equal(read('COURSE.steps[COURSE.idx+1].id'),'g16');
-    assert.equal(read('D.grammar.some(g=>g.n===16)'),false);
+    assert.equal(read('COURSE.steps[COURSE.idx+1].id'),'g17');
+    assert.equal(read('D.grammar.some(g=>g.n===17)'),false);
     assert.match(read('wIntroHTML(STG.s0)'),/μηδέν/);
     assert.doesNotMatch(read('wIntroHTML(STG.s0)'),/ένας|έχω|>ή</);
     if(position==='g15'){
-      assert.equal(read('ST.les.g'),'g16');
+      assert.equal(read('ST.les.g'),'g17');
       assert.equal(read('ST.les.by.q1.ans[0][0]'),'μηδέν');
-      assert.equal(read('ST.les.by.q1.bl[0][0].t'),'g16');
+      assert.equal(read('ST.les.by.q1.bl[0][0].t'),'g17');
     }
-    assert.ok(read("COURSE.set('g16')"));
-    start(JSON.parse(read('JSON.stringify(ST)')),'g16',next=>{
-      assert.equal(next('TREADY && CURG.n'),16);
+    assert.ok(read("COURSE.set('g17')"));
+    start(JSON.parse(read('JSON.stringify(ST)')),'g17',next=>{
+      assert.equal(next('TREADY && CURG.n'),17);
       assert.equal(next('CURW.length'),0);
-      assert.equal(next('REG.filter(w=>w.block>=25).length'),20);
+      assert.equal(next('REG.filter(w=>w.block>=25&&w.block<=28).length'),20);
       if(position==='g15'){
         assert.equal(next('LES().previous.by.q1.ans[0][0]'),'μηδέν');
         assert.equal(next('LES().stage'),'q1');
-        assert.equal(next('lesStatic(lesS("q1"),0)[0].ru'),'Три друга');
+        assert.equal(next('lesStatic(lesS("q1"),0)[0].ru'),'Три собаки');
       }
     });
-  });
+  },null);
 }
-console.log('Vocabulary 15, grammar 16 and legacy position OK');
+console.log('Vocabulary 16, grammar 17 and legacy position OK');
 
-for(const step of JSON.parse(data).course.filter(s=>s.k==='w' && Number(s.id.slice(1))<=15)){
+for(const step of JSON.parse(data).course.filter(s=>s.k==='w' && Number(s.id.slice(1))<=16)){
   start({},step.id,read=>{
     assert.equal(read('FLOW.join()'),'s0,s1,s2,s3,all,allkr');
     assert.equal(read('CURS.size'),20);
@@ -80,7 +80,7 @@ for(const step of JSON.parse(data).course.filter(s=>s.k==='w' && Number(s.id.sli
       assert.equal(new Set(ids).size,20);
       assert.ok(ids.every(id=>read('CURS').has(id)));
     }
-    if(step.id==='w15'){
+    if(step.id==='w16'){
       assert.ok(read('buildSeries("rev").flat().every(id=>!CURS.has(id))'));
       assert.ok(read('REG.some(w=>w.ko==="έχω")'));
     }
@@ -92,7 +92,7 @@ start({sess:{theme:'25,26,27,28',cur:'all',by:{all:prior}}},'w15',read=>{
   assert.equal(read('SS().q[SS().pos].id'),'a1-146');
   assert.equal(read('SS().cur.st'),'ask');
   assert.equal(read("SS().res['a1-145']"),'ok');
-});
+},null);
 console.log('Vocabulary lessons contain only new cards, including saved queues');
 
 const one={kind:'les',stage:'q2',bi:0,bl:{0:[{t:'g16',u:'u2',ru:'Один друг',ko:'ένας φίλος'}]},ans:{0:['ένας φίλος']},res:{}};
@@ -100,11 +100,12 @@ start({les:{g:'g16',stage:'q2',view:'ex',started:true,by:{q2:one},qa:{}}},'g16',
   assert.equal(read('LES().previous.by.q2.ans[0][0]'),'ένας φίλος');
   assert.equal(read('LES().stage'),'q1');
   assert.equal(read('LES().started'),false);
-});
+  assert.equal(read('COURSE.cur'),'g17');
+},null);
 for(const [i,step] of JSON.parse(data).course.entries()){
   assert.equal(+step.id.slice(1),i+1);
-  if(i>=14)assert.equal(step.k,i%2?'g':'w');
-  if(i>=16)continue;
+  assert.equal(step.k,i%2?'w':'g');
+  if(i>=17)continue;
   start({},step.id,read=>{
     assert.equal(read("S.ttab"),step.k);
     assert.ok(read("$('tsp').textContent").startsWith('Тема '+(i+1)+' · '));
@@ -116,6 +117,7 @@ for(const [i,step] of JSON.parse(data).course.entries()){
 }
 start({les:{g:'g14',stage:'end',by:{},started:true}},'g14',read=>{
   assert.equal(read('LES().stage'),'q1');
+  assert.equal(read('COURSE.cur'),'g15');
   assert.ok(read('D.tables.find(t=>t.n===4).parts.some(p=>p.title.startsWith("4г")&&p.rows.length===3)'));
   read("LES().started=true;lesGo('allkr');genBlock(LS(),0);exUpd()");
   assert.match(read("$('gcard').innerHTML"),/Показать перевод/);
@@ -124,7 +126,7 @@ start({les:{g:'g14',stage:'end',by:{},started:true}},'g14',read=>{
   assert.match(read("$('gcard').innerHTML"),/Неверно/);
   read("translateCard(LS(),'bad');translateCard(LS(),'ok')");
   assert.equal(read("LS().card.marks.length"),1);
-  start(JSON.parse(read('JSON.stringify(ST)')),'g14',next=>{
+  start(JSON.parse(read('JSON.stringify(ST)')),'g15',next=>{
     assert.match(next("$('gcard').innerHTML"),/2 \/ 5/);
     next("for(let i=1;i<5;i++){translateCard(LS(),'show');translateCard(LS(),'ok')}");
     assert.match(next("$('gcard').innerHTML"),/4 из 5/);
@@ -133,8 +135,8 @@ start({les:{g:'g14',stage:'end',by:{},started:true}},'g14',read=>{
     next("lesGo('q1','ex')");
     assert.match(next("$('gcard').innerHTML"),/textarea/);
   });
-});
-start({},'g16',read=>{
+},null);
+start({},'g17',read=>{
   read("S.app='rev';S.rtab='g';ST.grd='kr';newSeries();genBlock(GS(),0);exUpd()");
   assert.match(read("$('gcard').innerHTML"),/Показать перевод/);
   assert.ok(read('GS().bl[0].every(x=>!GBY[x.t].nokr)'));
@@ -142,3 +144,14 @@ start({},'g16',read=>{
   assert.match(read("$('gcard').innerHTML"),/10 из 10/);
 });
 console.log('Numbered headings, lesson migration, cards, reload and review OK');
+
+start({},'w14',read=>{
+  assert.equal(read('D.tables.some(t=>t.n===11)'),false);
+  assert.equal(read('D.tables.find(t=>t.n===4).parts.some(p=>p.title.startsWith("4г"))'),false);
+  assert.equal(read('CURW.map(b=>b.length).join()'),'5,5,5,5');
+  assert.equal(read('CURW[0].map(w=>w.ko).join()'),'το διαβατήριο,το πορτοφόλι,η βαλίτσα,το κλειδί,ο φορτιστής');
+  assert.equal(read('CURW[1].map(w=>w.ko).join()'),'ο σκύλος,η γάτα,ο λαγός,ο παπαγάλος,η χελώνα');
+  assert.equal(read('BY["a1-145"]'),undefined);
+  assert.ok(read("COURSE.set('g15')"));
+  assert.equal(read('ST.course.layout'),2);
+});
