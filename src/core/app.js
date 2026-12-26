@@ -364,9 +364,8 @@ function buildSeries(kind){
  if(kind==='wk')return [shuf(W.filter(WK).map(w=>w.id))];
  if(kind==='all'){const a=shuf([...CURS]);return chunk(a,Math.ceil(a.length/Math.ceil(a.length/8)));}
  if(kind==='rev')return chunk(spread(pick(REG,100,new Set())),10);
- const cur=shuf([...CURS]),old=spread(pick(mixWords,15,new Set()));
- return Array.from({length:6},(_,i)=>{const n=mixCurrent(i);
-  return shuf([...cur.splice(0,n),...old.splice(0,5-n)]);});}
+ const cur=shuf(CURS),old=spread(pick(mixWords,30,new Set()));
+ return Array.from({length:6},(_,i)=>shuf([...rot(cur,i*5,5),...rot(old,i*5,5)]));}
 function nextBlock(s){const st=STG[s.stage];let ids;
  if(st.kind==='sec')ids=shuf(CURW[st.i].map(w=>w.id));
  else{if(!s.blocks||s.bi>=s.blocks.length-1){s.blocks=buildSeries(st.kind);s.bi=-1;s.cov=null;}s.bi++;ids=s.blocks[s.bi];}
@@ -388,6 +387,20 @@ function initSess(){if(S.app==='wk'){if(ST.wk&&(!ST.wk.q||ST.wk.q.some(x=>!BY[x.
   if(a.pos>=a.q.length)a.ph='sum';
   else if(current&&!CURS.has(current.id))a.cur={st:'ask',r:null,v:''};
   if(a.cov)a.cov=CURS.size;
+ }
+ // Дополняем старые блоки, сохраняя порядок уже показанных карточек.
+ for(const id of ['mixrk','mixkr']){
+  const a=ST.sess.by[id];if(!a||!STG[id])continue;
+  a.blocks.forEach((b,i)=>{
+   if(b.length!==5||i<a.bi||(i===a.bi&&a.ph==='sum'))return;
+   const n=b.filter(x=>CURS.has(x)).length;
+   const extra=shuf([...shuf(CURS).filter(x=>!b.includes(x)).slice(0,5-n),...pick(mixWords,n,new Set(b))]);
+   b.push(...extra);
+   if(i===a.bi){
+    if(a.rep){a.q=a.q.filter(x=>!x.rep);a.pos=5;a.rep=0;a.cur={st:'ask',r:null,v:''};}
+    a.q.push(...extra.map(id=>({id})));
+   }
+  });
  }
  if(ST.sess.cur==='allkr'&&!STG.allkr&&STG.mixrk)ST.sess.cur='mixrk';
  if(!STAGES.some(x=>x.id===ST.sess.cur))ST.sess.cur=STAGES[0].id;
@@ -646,12 +659,11 @@ function newSeries(){const o=GS()||{},d=ST.grd;
 const PARTS=CURG&&CURG.parts?CURG.parts:[];
 const mixTopics=dir=>GTOP.filter(g=>CURG&&g.n<CURG.n&&(CURG.n<6||g.n>3)&&
  !(dir==='kr'&&g.nokr)&&(!OFF||BANK.has(g.id)));
-const mixCurrent=i=>i%2?2:3;
 const LSTG=[...PARTS.map((p,k)=>({id:p.id,kind:'part',label:'Часть '+(k+1),size:5,dir:'rk',extra:1,p})),
  {id:'all',kind:'all',label:CURG&&CURG.n>=14?'Вся тема':'Вся тема РУС→ГРЕ',size:8,dir:'rk',extra:1},
  ...(CURG&&(CURG.nokr||CURG.n>=14)?[]:[{id:'allkr',kind:'all',label:'Вся тема ГРЕ→РУС',size:5,dir:'kr',extra:1}]),
- ...(mixTopics('rk').length?[{id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:5,dir:'rk',extra:1}]:[]),
- ...(CURG&&!CURG.nokr&&mixTopics('kr').length?[{id:'mixkr',kind:'mix',label:'Смешанные ГРЕ→РУС',size:5,dir:'kr',extra:1}]:[]),
+ ...(mixTopics('rk').length?[{id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:10,dir:'rk',extra:2}]:[]),
+ ...(CURG&&!CURG.nokr&&mixTopics('kr').length?[{id:'mixkr',kind:'mix',label:'Смешанные ГРЕ→РУС',size:10,dir:'kr',extra:2}]:[]),
  {id:'end',kind:'end',label:'Итог'}];
 const LBY=Object.fromEntries(LSTG.map(x=>[x.id,x]));
 function LES(){if(!CURG||!PARTS.length)return null;if(!ST.les||ST.les.g!==CURG.id){ST.lesArc=ST.lesArc||{};if(ST.les&&ST.les.g)ST.lesArc[ST.les.g]=ST.les;ST.les=ST.lesArc[CURG.id]||{g:CURG.id,stage:PARTS[0].id,view:'th',by:{},qa:{},started:false,wp:0,cp:0};delete ST.lesArc[CURG.id];}
@@ -664,6 +676,15 @@ function LES(){if(!CURG||!PARTS.length)return null;if(!ST.les||ST.les.g!==CURG.i
  if(L.stage==='allkr'&&!LBY.allkr&&LBY.mixrk){L.stage='mixrk';L.view='ex';}
  if(!LBY[ST.les.stage]){ST.les.stage=PARTS[0].id;ST.les.view='th';}return ST.les;}
 function lesS(id){const L=LES(),st=LBY[id];if(!L||!st||st.kind==='end')return null;
+ const saved=L.by[id];
+ if(saved&&st.kind==='mix'){
+  for(const [i,b] of Object.entries(saved.bl)){
+   if(b.length!==5||saved.res[i])continue;
+   const n=b.filter(x=>x.t===CURG.id).length,used=new Set(saved.used||[]);
+   b.push(...BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),used,5-n,n,b));
+   saved.used=[...used];
+  }
+ }
  return L.by[id]||(L.by[id]={id:'L'+id+'-'+Date.now(),kind:'les',stage:id,dir:st.dir,bi:0,bl:{},ans:{},res:{}});}
 const LS=()=>{const L=LES();return L?lesS(L.stage):null;};
 function lesStatic(s,i){const st=LBY[s.stage],a=st.kind==='part'?(st.p.ex||[]):st.id==='all'?(CURG.allEx||[]):[];
@@ -671,7 +692,7 @@ function lesStatic(s,i){const st=LBY[s.stage],a=st.kind==='part'?(st.p.ex||[]):s
 function lesPool(st){const pl=st.kind==='part'?new Set([st.p.id]):null,f=partU(CURG,pl);return gMod(CURG).filter(u=>!f||f.u.has(u.id)).map(u=>({t:CURG.id,u:u.id}));}
 function lesGen(s,i){const st=LBY[s.stage],L=LES(),own=lesPool(st);let sl;
  if(st.kind==='mix'){const old=mixTopics(st.dir).filter(g=>gMod(g).length);
-  const n=mixCurrent(i);sl=[...rot(own,Math.ceil(i*2.5),n),...rot(shuf(old),0,5-n).map(g=>{const m=gMod(g);return {t:g.id,u:m[Math.random()*m.length|0].id};})];sl=shuf(sl);}
+  sl=[...rot(own,i*5,5),...rot(shuf(old),0,5).map(g=>{const m=gMod(g);return {t:g.id,u:m[Math.random()*m.length|0].id};})];sl=shuf(sl);}
  else sl=rot(own,i*st.size,st.size);
  const nc=RECENT.size?(st.size===5?2:3):0,cur=[...RECENT].sort();const c=rot(cur,L.cp,nc);L.cp+=nc;
  const pool=W.filter(w=>!CURS.has(w.id)&&!RECENT.has(w.id)&&!GSKIP.has(w.id)).map(w=>w.id);if(!L.wq||!L.wq.length)L.wq=shuf(pool);
@@ -707,7 +728,7 @@ function bankBlock(s,i){const u=new Set(s.used||[]);let r=null;
  else{const st=LBY[s.stage];if(!st||!CURG)return null;
   if(st.kind==='part')r=BANK.part(CURG.id,st.p.id,i);
   else if(st.kind==='all')r=BANK.whole(CURG.id,u,st.size);
-  else if(st.kind==='mix'){const n=mixCurrent(i);r=BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),u,n,st.size-n);}}
+  else if(st.kind==='mix')r=BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),u);}
  s.used=[...u];return r;}
 function offChk(s,i){exSave();const a=s.ans[i]||[];
  s.res[i]=s.bl[i].map((x,k)=>{const u=(a[k]||'').trim();
@@ -1034,7 +1055,7 @@ function auItem(id,kind){const w=BY[id],f=auForm(w,kind),all=W.filter(x=>x.ko===
 function auSeries(t,st){if(st.kind==='sec')return [shuf(t.secs[st.i])];if(st.kind==='all')return chunk(shuf(t.ws),10);
  const A=ST.au,bad=id=>((A.st[BY[id].ko]||[0,0])[1]||0)>0,other=A.done.filter(d=>d!==t.id).map(auTh).filter(Boolean).flatMap(x=>x.ws).filter(id=>BY[id]);
  const own=[...t.ws.filter(bad),...shuf(t.ws.filter(id=>!bad(id)))],oth=[...shuf(other.filter(bad)),...shuf(other.filter(id=>!bad(id)))].slice(0,own.length);
- const ob=chunk(shuf(own),5),xb=chunk(oth,5);return ob.map((b,i)=>shuf([...b,...(xb[i]||[])]));}
+ const a=shuf(own);return Array.from({length:Math.ceil(a.length/5)},(_,i)=>shuf([...rot(a,i*5,5),...rot(oth,i*5,5)]));}
 /* --- сессии --- */
 function xKey(){if(S.rtab==='n')return ST.nd;if(S.rtab==='c')return ST.cd;const A=ST.au;return A.cur?'a|'+A.cur+'|'+(A.by[A.cur]||{}).stage:null;}
 function xSess(){XS();if(S.rtab==='n'||S.rtab==='c'){const k=xKey();if(!ST.drs[k])ST.drs[k]=xLoad({k,bn:0});return ST.drs[k];}
@@ -1336,7 +1357,7 @@ $('list').addEventListener('keydown',e=>{if(e.target.id!=='din'||e.key!=='Enter'
 const DVN={ok:['верно','ok'],typo:['описка','ok'],bad:['ошибка','bad'],skip:['подсказка','bad']};
 
 /* ===== Переключатель режима ===== */
-function setApp(a){if(S.app==='dlg'&&a!=='dlg')auStop();S.app=a;S.q='';$('q').value='';try{LSX.setItem('app',a);}catch(e){}
+function setApp(a){if(S.app==='dlg'&&a!=='dlg')auStop();S.app=a;S.q='';$('q').value='';
  $('dictbars').hidden=a!=='dict';$('grambars').hidden=a!=='gram';const T=a==='train'||a==='rev'||a==='wk',DL=a==='dlg';$('trainbars').hidden=!T;$('rtabbar').hidden=a!=='rev';$('dlgbars').hidden=!DL;const PG=a==='prog'||a==='stat';$('q').hidden=T||DL||PG;$('tsp').hidden=!(T||DL||PG);
  $('mb').textContent=({dict:'Словарь',gram:'Грамматика',train:'Тема',rev:'Повторение',dlg:'Диалог',prog:'Прогресс',stat:'Статистика',wk:'Плохо помню'})[a]+' ▾';
  $('mm').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===a));
@@ -1454,8 +1475,7 @@ $('offb').onclick=async e=>{e.stopPropagation();
  OFFT=on;OFF=!HASC||on;LSK=OFFT?'trainer_off':'trainer';SMPP=null;REF=null;TREADY=false;TLOCAL=false;
  ST={v:1,weak:{},stats:{},sess:null,last:[]};offUI();initST();};
 const HASD=!!(D.dlg&&D.dlg.length);{const b=$('mm').querySelector('[data-m="dlg"]');if(b&&!HASD)b.hidden=true;}
-let A0='dict';try{A0=LSX.getItem('app')||'dict';}catch(e){}if(A0==='dlg'&&!HASD)A0='dict';
-setApp(['gram','train','rev','dlg','wk'].includes(A0)?A0:'dict');
+setApp('train');
 // Без облака initST сразу проверяет сохранённые ответы через otherSys и kn.
 initST();
 

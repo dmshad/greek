@@ -55,7 +55,7 @@ const COURSE=(()=>{""",1),
  ("  if(b.some(x=>x&&x.bid))continue;", """  if(b.some(x=>x&&x.bid))continue;
   if(s.kind==='les'&&ST.les&&ST.les.g!==D.meta.currentGrammar)continue;""",1),
  ('\ninitST();\n', '\n', 1),
- ("setApp(['gram','train','rev','dlg','wk'].includes(A0)?A0:'dict');", "setApp(['gram','train','rev','dlg','wk'].includes(A0)?A0:'dict');\n// Без облака initST сразу проверяет сохранённые ответы через otherSys и kn.\ninitST();", 1),
+ ("setApp(['gram','train','rev','dlg','wk'].includes(A0)?A0:'dict');", "setApp('train');\n// Без облака initST сразу проверяет сохранённые ответы через otherSys и kn.\ninitST();", 1),
  # сравнение слов: через LANG.fold (ударение строго, ς=σ, регистр, латиница)
  ("const kn=s=>String(s||'').normalize('NFC').replace(/[\\s.,!?~'’()]/g,'');",
   "const kn=s=>(LANG.fold?LANG.fold(String(s||'')):String(s||'').normalize('NFC')).replace(/[\\s.,!?~'’();·]/g,'');\nconst KNP=s=>{const t=(LANG.fold?LANG.fold(String(s||'')):String(s||'')).replace(/[.,!?~'’();·]/g,'').replace(/\\s+/g,' ').trim();return LANG.pretty?LANG.pretty(t):t;};",1),
@@ -101,7 +101,8 @@ const COURSE=(()=>{""",1),
   "if(s&&!s.plan.length)return '<p class=\"gp\">Для этого направления пока нет пройденных тем. Переключи направление кнопкой выше.</p>';if(!s)return `<div class=\"tmeta\">Грамматика тем 1–",1),
  # «Диалог» — только когда в контенте есть готовые диалоги
  ("let A0='dict';try{A0=LSX.getItem('app')||'dict';}catch(e){}",
-  "const HASD=!!(D.dlg&&D.dlg.length);{const b=$('mm').querySelector('[data-m=\"dlg\"]');if(b&&!HASD)b.hidden=true;}\nlet A0='dict';try{A0=LSX.getItem('app')||'dict';}catch(e){}if(A0==='dlg'&&!HASD)A0='dict';",1),
+  "const HASD=!!(D.dlg&&D.dlg.length);{const b=$('mm').querySelector('[data-m=\"dlg\"]');if(b&&!HASD)b.hidden=true;}",1),
+ ("try{LSX.setItem('app',a);}catch(e){}","",1),
  # «Числа» и «Формы» — пока только у языков с движком X
  ("function tabHi(){if(S.app!=='rev'&&(S.ttab==='n'||S.ttab==='c'))S.ttab='w';",
   "function tabHi(){if((S.app!=='rev'||LANG.noX)&&(S.ttab==='n'||S.ttab==='c'))S.ttab='w';if(LANG.noX&&(S.rtab==='n'||S.rtab==='c'))S.rtab='w';",1),
@@ -128,23 +129,48 @@ const STAGES=""",1),
   else if(current&&!CURS.has(current.id))a.cur={st:'ask',r:null,v:''};
   if(a.cov)a.cov=CURS.size;
  }
+ // Дополняем старые блоки, сохраняя порядок уже показанных карточек.
+ for(const id of ['mixrk','mixkr']){
+  const a=ST.sess.by[id];if(!a||!STG[id])continue;
+  a.blocks.forEach((b,i)=>{
+   if(b.length!==5||i<a.bi||(i===a.bi&&a.ph==='sum'))return;
+   const n=b.filter(x=>CURS.has(x)).length;
+   const extra=shuf([...shuf(CURS).filter(x=>!b.includes(x)).slice(0,5-n),...pick(mixWords,n,new Set(b))]);
+   b.push(...extra);
+   if(i===a.bi){
+    if(a.rep){a.q=a.q.filter(x=>!x.rep);a.pos=5;a.rep=0;a.cur={st:'ask',r:null,v:''};}
+    a.q.push(...extra.map(id=>({id})));
+   }
+  });
+ }
  if(ST.sess.cur==='allkr'&&!STG.allkr&&STG.mixrk)ST.sess.cur='mixrk';
  if(!STAGES.some(x=>x.id===ST.sess.cur))ST.sess.cur=STAGES[0].id;""",1),
  ("Охват: ${s.cov} из ${W.length} слов.", "Охват: ${s.cov} из ${st.kind==='all'?CURS.size:W.length} слов.",1),
  (",rw=REG.filter(WK);",";",1),
  (r"""Плохо помню — остальной словарь (${rw.length}):
 ${rw.map(f).join('\n')||'—'}""","",1),
- # За два блока по пять заданий поровну из текущей и прошлых тем.
+ # В каждом смешанном блоке пять текущих и пять прошлых заданий.
+ ("const ob=chunk(shuf(own),5),xb=chunk(oth,5);return ob.map((b,i)=>shuf([...b,...(xb[i]||[])]));",
+  "const a=shuf(own);return Array.from({length:Math.ceil(a.length/5)},(_,i)=>shuf([...rot(a,i*5,5),...rot(oth,i*5,5)]));",1),
  ("const PARTS=CURG&&CURG.parts?CURG.parts:[];", """const PARTS=CURG&&CURG.parts?CURG.parts:[];
 const mixTopics=dir=>GTOP.filter(g=>CURG&&g.n<CURG.n&&(CURG.n<6||g.n>3)&&
- !(dir==='kr'&&g.nokr)&&(!OFF||BANK.has(g.id)));
-const mixCurrent=i=>i%2?2:3;""",1),
+ !(dir==='kr'&&g.nokr)&&(!OFF||BANK.has(g.id)));""",1),
  (""" {id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:10,dir:'rk',extra:2},
  {id:'mixkr',kind:'mix',label:'Смешанные ГРЕ→РУС',size:10,dir:'kr',extra:2},""", """ ...(CURG&&(CURG.nokr||CURG.n>=14)?[]:[{id:'allkr',kind:'all',label:'Вся тема ГРЕ→РУС',size:5,dir:'kr',extra:1}]),
- ...(mixTopics('rk').length?[{id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:5,dir:'rk',extra:1}]:[]),
- ...(CURG&&!CURG.nokr&&mixTopics('kr').length?[{id:'mixkr',kind:'mix',label:'Смешанные ГРЕ→РУС',size:5,dir:'kr',extra:1}]:[]),""",1),
+ ...(mixTopics('rk').length?[{id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:10,dir:'rk',extra:2}]:[]),
+ ...(CURG&&!CURG.nokr&&mixTopics('kr').length?[{id:'mixkr',kind:'mix',label:'Смешанные ГРЕ→РУС',size:10,dir:'kr',extra:2}]:[]),""",1),
+ (" return L.by[id]||(L.by[id]=", """ const saved=L.by[id];
+ if(saved&&st.kind==='mix'){
+  for(const [i,b] of Object.entries(saved.bl)){
+   if(b.length!==5||saved.res[i])continue;
+   const n=b.filter(x=>x.t===CURG.id).length,used=new Set(saved.used||[]);
+   b.push(...BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),used,5-n,n,b));
+   saved.used=[...used];
+  }
+ }
+ return L.by[id]||(L.by[id]=""",1),
  ("GTOP.filter(g=>g.n<CURG.n&&gMod(g).length)", "mixTopics(st.dir).filter(g=>gMod(g).length)",1),
- ("sl=[...rot(own,i*5,5),...shuf(old).slice(0,5).map", "const n=mixCurrent(i);sl=[...rot(own,Math.ceil(i*2.5),n),...rot(shuf(old),0,5-n).map",1),
+ ("sl=[...rot(own,i*5,5),...shuf(old).slice(0,5).map", "sl=[...rot(own,i*5,5),...rot(shuf(old),0,5).map",1),
  ("allowed:GTOP.filter(g=>g.n<CURG.n).map","allowed:(st.kind==='mix'?mixTopics(st.dir):GTOP.filter(g=>g.n<CURG.n)).map",1),
  ("Половина фраз — на модели текущей темы, половина — повторение старых тем (по плану).","Чередуй модели текущей и прошлых тем по плану.",1),
  ("BANK.whole(CURG.id,u,8)","BANK.whole(CURG.id,u,st.size)",1),
@@ -160,7 +186,7 @@ const mixCurrent=i=>i%2?2:3;""",1),
  # скрытие будущего: блоки слов есть и у грамматических шагов (слова, которые вводит тема)
  ("const hidB=new Set(after.filter(s=>s.k==='w').flatMap(s=>(s.b||[]).map(String)));","const hidB=new Set(after.flatMap(s=>(s.b||[]).map(String)));",1),
  ("else if(st.kind==='mix')r=BANK.mix(CURG.id,GTOP.filter(g=>g.n<CURG.n).map(g=>g.id),u);}",
-  "else if(st.kind==='mix'){const n=mixCurrent(i);r=BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),u,n,st.size-n);}}",1),
+  "else if(st.kind==='mix')r=BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),u);}",1),
  # заголовок блока из заданий разных тем — общий
  ("((GBY[it[0].t]||{}).task_rk||'переведи на греческий'):((GBY[it[0].t]||{}).task_kr||'переведи на русский')",
   "(new Set(it.map(x=>x.t)).size>1?'выполни задания':((GBY[it[0].t]||{}).task_rk||'переведи на греческий')):(new Set(it.map(x=>x.t)).size>1?'переведи на русский':((GBY[it[0].t]||{}).task_kr||'переведи на русский'))",1),
@@ -269,11 +295,10 @@ SHELL=[
 def run():
     app=open(K+'/src/core/app.js',encoding='utf-8').read()
     sh=open(K+'/src/shell.html',encoding='utf-8').read()
-    # Смешанная серия из 30 разных карточек, с приоритетом трудных слов.
+    # В каждой половине серии исчерпываем набор слов до повторов.
     app=app[:app.index('function dobor(n)')]+app[app.index('function chunk(a,k)'):]
-    app=app[:app.index(' const cur=[...CURS],A=')]+""" const cur=shuf([...CURS]),old=spread(pick(mixWords,15,new Set()));
- return Array.from({length:6},(_,i)=>{const n=mixCurrent(i);
-  return shuf([...cur.splice(0,n),...old.splice(0,5-n)]);});}
+    app=app[:app.index(' const cur=[...CURS],A=')]+""" const cur=shuf(CURS),old=spread(pick(mixWords,30,new Set()));
+ return Array.from({length:6},(_,i)=>shuf([...rot(cur,i*5,5),...rot(old,i*5,5)]));}
 """+app[app.index('function nextBlock(s)'):]
     app=patch(app,APP,'app.js'); sh=patch(sh,SHELL,'shell.html')
     open('src/core/app.js','w',encoding='utf-8').write(app)

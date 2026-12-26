@@ -151,7 +151,7 @@ const BANK=(()=>{
   let r=pick(sh(f),n,null,taken);if(r.length<n)r=r.concat(pick(sh(a),n-r.length,new Set(r.map(x=>x.id)),taken));
   r.forEach(x=>used.add(x.id));return r.map(x=>item(x,g));}
  // смешанные: nc из текущей + no из прошлых тем
- function mix(g,prev,used,nc=5,no=5){const taken=new Set(),cur=whole(g,used,nc,taken)||[];const old=prev.filter(has);
+ function mix(g,prev,used,nc=5,no=5,existing=[]){const taken=new Set(existing.map(key)),cur=whole(g,used,nc,taken)||[];const old=prev.filter(has);
   // Когда доступна всего одна прошлая тема, её задания могут закончиться раньше текущих.
   const o=[];
   for(const repeat of [false,true]){

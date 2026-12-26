@@ -7,11 +7,12 @@ const data = html.match(/id="data">([\s\S]*?)<\/script>/)[1];
 const app = html.match(/<script>\s*\n([\s\S]*?)<\/script>/)[1];
 assert.match(html, /id="mm" hidden><button data-m="train">Тема<\/button>/);
 const noop = ()=>{};
-function start(progress, position='w6', inspect, layout=2) {
+function start(progress, position='w6', inspect, layout=2, previousApp=null) {
   const values = new Map([
-    ['el:app','train'], ['el:coursePos_trainer',JSON.stringify({cur:position,ts:Date.now(),layout})],
+    ['el:coursePos_trainer',JSON.stringify({cur:position,ts:Date.now(),layout})],
     ['el:trainer',JSON.stringify(progress)]
   ]);
+  if(previousApp)values.set('el:app',previousApp);
   const localStorage = {getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
   const nodes = new Map();
   function node(id) {
@@ -29,6 +30,9 @@ function start(progress, position='w6', inspect, layout=2) {
   if(inspect)return inspect(expr=>vm.runInContext(expr,context));
   assert.equal(vm.runInContext('TREADY && COURSE.cur',context),'w6');
   return vm.runInContext('SS()',context);
+}
+for(const app of [null,'dict','gram','rev','stat','wk']){
+  start({},'w14',read=>assert.equal(read('S.app'),'train'),2,app);
 }
 const session = {stage:'s0',dir:'rk',seen:1,bn:1,pos:0,q:[{id:'a1-055'}],ph:'q',res:{},cur:{st:'shown',r:'bad',v:'ошибка'}};
 const saved = {sess:{theme:'9,10,11,12',cur:'s0',by:{s0:session}}};
@@ -87,15 +91,16 @@ for(const step of JSON.parse(data).course.filter((s,i)=>s.k==='w' && loaded[i]))
         assert.equal(read('SS().stage'),id);
         const blocks=read('SS().blocks');
         assert.equal(blocks.length,6);
-        assert.equal(new Set(blocks.flat()).size,30);
+        assert.equal(new Set(blocks.flat()).size,20+Math.min(30,read('mixWords.length')));
         blocks.forEach((b,i)=>{
-          assert.equal(b.length,5);
-          assert.equal(b.filter(x=>read('CURS').has(x)).length,i%2?2:3);
+          assert.equal(new Set(b).size,10);
+          assert.equal(b.length,10);
+          assert.equal(b.filter(x=>read('CURS').has(x)).length,5);
         });
         start(JSON.parse(read('JSON.stringify(ST)')),step.id,next=>assert.equal(next('SS().stage'),id));
         for(let i=0;i<6;i++){
           if(i)read('nextBlock(SS())');
-          read("for(let j=0;j<5;j++)adv(SS(),'ok');updT()");
+          read("for(let j=0;j<10;j++)adv(SS(),'ok');updT()");
           assert.equal(read('SS().ph'),'sum');
           assert.equal(read("$('tnx').disabled"),false);
         }
@@ -115,6 +120,18 @@ for(const step of JSON.parse(data).course.filter((s,i)=>s.k==='w' && loaded[i]))
     }
   });
 }
+start({},'w14',read=>{
+  read("goStage('mixrk');adv(SS(),'ok')");
+  const saved=JSON.parse(read('JSON.stringify(ST)')),a=saved.sess.by.mixrk;
+  a.blocks=a.blocks.map(b=>b.slice(0,5));
+  a.q=a.q.slice(0,5);
+  start(saved,'w14',next=>{
+    assert.equal(next('SS().pos'),1);
+    assert.equal(next('SS().q.length'),10);
+    assert.equal(next('SS().q[0].id'),a.q[0].id);
+    assert.ok(next('SS().blocks.every(b=>new Set(b).size===10&&b.filter(x=>CURS.has(x)).length===5)'));
+  });
+});
 const prior={stage:'all',dir:'rk',bn:1,bi:0,pos:1,ph:'q',res:{'a1-145':'ok'},cur:{st:'shown',v:'έχω'},
   blocks:[['a1-145','a1-096','a1-146']],q:['a1-145','a1-096','a1-146'].map(id=>({id}))};
 start({sess:{theme:'25,26,27,28',cur:'all',by:{all:prior}}},'w15',read=>{
@@ -157,7 +174,7 @@ for(const [i,step] of JSON.parse(data).course.entries()){
           start(JSON.parse(read('JSON.stringify(ST)')),step.id,next=>assert.equal(next('LES().stage'),id));
           for(let k=0;k<6;k++){
             read("LS().bi="+k+";genBlock(LS(),LS().bi)");
-            if(id==='mixkr')read("for(let j=0;j<5;j++){translateCard(LS(),'show');translateCard(LS(),'ok')}");
+            if(id==='mixkr')read("for(let j=0;j<10;j++){translateCard(LS(),'show');translateCard(LS(),'ok')}");
             else read("LS().ans[LS().bi]=LS().bl[LS().bi].map(x=>x.ko);offChk(LS(),LS().bi)");
             assert.match(read("$('gcard').innerHTML"),/Ещё блок/);
             assert.match(read("$('gcard').innerHTML"),id==='mixkr'?/Дальше: Итог/:/Дальше: Смешанные ГРЕ→РУС/);
@@ -178,10 +195,14 @@ start({les:{g:'g14',stage:'end',by:{},started:true}},'g14',read=>{
   assert.match(read("$('gcard').innerHTML"),/Неверно/);
   read("translateCard(LS(),'bad');translateCard(LS(),'ok')");
   assert.equal(read("LS().card.marks.length"),1);
-  start(JSON.parse(read('JSON.stringify(ST)')),'g15',next=>{
-    assert.match(next("$('gcard').innerHTML"),/2 \/ 5/);
-    next("for(let i=1;i<5;i++){translateCard(LS(),'show');translateCard(LS(),'ok')}");
-    assert.match(next("$('gcard').innerHTML"),/4 из 5/);
+  const oldBlock=JSON.parse(read('JSON.stringify(ST)'));
+  oldBlock.les.by.mixkr.bl[0].length=5;
+  start(oldBlock,'g15',next=>{
+    assert.equal(next('LS().bl[0].filter(x=>x.t===CURG.id).length'),5);
+    assert.equal(next('new Set(LS().bl[0].map(x=>x.bid)).size'),10);
+    assert.match(next("$('gcard').innerHTML"),/2 \/ 10/);
+    next("for(let i=1;i<10;i++){translateCard(LS(),'show');translateCard(LS(),'ok')}");
+    assert.match(next("$('gcard').innerHTML"),/9 из 10/);
     assert.match(next("$('gcard').innerHTML"),/Дальше/);
     assert.match(next("$('gcard').innerHTML"),/Ещё блок/);
     next("lesGo('q1','ex')");
@@ -207,3 +228,10 @@ start({},'w14',read=>{
   assert.ok(read("COURSE.set('g15')"));
   assert.equal(read('ST.course.layout'),2);
 });
+
+start({},'g17',read=>{
+  read('XS();ST.au.done=AUT().map(t=>t.id)');
+  assert.ok(read('AUT().length>1'));
+  assert.ok(read("AUT().every(t=>auSeries(t,{kind:'mix'}).every(b=>b.length===10&&new Set(b).size===10&&b.filter(id=>t.ws.includes(id)).length===5))"));
+});
+console.log('Default lesson launch and ten-item mixed blocks OK');

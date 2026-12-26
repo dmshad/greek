@@ -23,12 +23,13 @@ for(const CURG of GTOP){
     const ids=new Set();
     for(let i=0;i<7;i++){
       const block=api.bankBlock(session,i);
-      assert.equal(block.length,5);
-      assert.equal(block.filter(x=>x.t===CURG.id).length,i%2?2:3);
+      assert.equal(block.length,10);
+      assert.equal(new Set(block.map(x=>x.bid)).size,10);
+      assert.equal(block.filter(x=>x.t===CURG.id).length,5);
       assert.ok(block.every(x=>GBY[x.t].n<=CURG.n&&(CURG.n<6||GBY[x.t].n>3)));
       if(i<6)block.forEach(x=>ids.add(x.bid));
     }
-    assert.equal(ids.size,30);
+    assert.equal(ids.size,60);
   }
   for(const st of api.LSTG.filter(s=>s.kind==='all')){
     const session=api.lesS(st.id);
