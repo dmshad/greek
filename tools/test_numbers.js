@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const D = require('../content/el/data.json');
 const core = fs.readFileSync('src/core/app.js','utf8');
 const section = (start,end) => core.slice(core.indexOf(start),core.indexOf(end,core.indexOf(start)));
-const CURG = D.grammar.find(g=>g.id==='g16');
+for(const id of ['g14','g16']){
+const CURG = D.grammar.find(g=>g.id===id);
 const position = D.course.findIndex(s=>s.id==='w15');
 const vocab = D.course[position];
 assert.deepEqual(D.course.slice(position-1,position+2).map(s=>s.id),['g14','w15','g16']);
@@ -24,28 +25,32 @@ const api=vm.runInNewContext([
   section('function bankBlock(','function offChk('),
   section('function lesHTML()', 'function lesPump('),
   '({BANK,CHK,LES,LS,lesGo,lesStatic,lesHTML,bankBlock})'
-].join('\n'),{D,CURG,GTOP:D.grammar,GBY:{g16:CURG},OFF:true,ST:{},
+].join('\n'),{D,CURG,GTOP:D.grammar,GBY:{[id]:CURG},OFF:true,ST:{},
   $:()=>({querySelector:noop}),esc:String,btn:(id,label)=>label,
   blockHTML:(s,title,foot)=>foot,exSave:noop,saveST:noop,scrollTo:noop,exUpd:noop});
 const {CHK,BANK}=api;
-const tasks=BANK.all('g16');
-assert.equal(tasks.length,90);
-assert.equal(new Set(tasks.map(x=>x.ru)).size,90);
-assert.equal(new Set(tasks.map(x=>BANK.show(x.ko))).size,90);
+const tasks=BANK.all(id);
+const count=id==='g14'?90:60;
+assert.equal(tasks.length,count);
+assert.ok(tasks.every(t=>!/[α-ω]/.test(t.ru)));
+assert.equal(CURG.parts.length,count/30);
+assert.equal(new Set(tasks.map(x=>x.ru)).size,count);
+assert.equal(new Set(tasks.map(x=>BANK.show(x.ko))).size,count);
 // No vocabulary-only prompts, including in the whole-topic bank.
 for(const task of tasks){
   assert.ok(BANK.show(task.ko).split(' ').some(w=>!words.some(v=>[v.ko,...v.alt].includes(w))&&!['ή','ένα','ένας','μία','μια'].includes(w)),task.ru);
   assert.ok(task.traps.length,task.ru);
 }
-for(const task of CURG.parts[1].ex.flat()){
+if(id==='g16')for(const task of CURG.parts[0].ex.flat()){
   assert.match(task.ko,/^(τρεις|τρία|τέσσερις|τέσσερα|δεκατρείς|δεκατρία|δεκατέσσερις|δεκατέσσερα) /);
 }
-for(const task of CURG.parts[2].ex.flat()){
+if(id==='g16')for(const task of CURG.parts[1].ex.flat()){
   assert.ok(task.traps.some(t=>t.why.includes('Подлежащее в')),task.ru);
 }
 let correct=0,errors=0;
 for(const x of tasks){
-  const item=BANK.item(x,'g16');
+  const item=BANK.item(x,id);
+  if(item.ko.includes('γυρίζουν'))assert.equal(CHK.check(item,item.ko.replace('γυρίζουν','επιστρέφουν')).v,'ok');
   for(const pattern of item.alt)for(const a of CHK.expand(pattern,800,true)){
     assert.equal(CHK.check(item,a).v,'ok',a);
     correct++;
@@ -80,4 +85,5 @@ for(const size of [1,6]){
   }
   assert.equal(lesson.stage,'all');
 }
-console.log('90 tasks,',correct,'accepted answers,',errors,'explained errors, short and full routes OK');
+console.log(id,count,'tasks,',correct,'accepted answers,',errors,'explained errors, short and full routes OK');
+}

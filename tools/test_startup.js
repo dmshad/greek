@@ -21,8 +21,8 @@ function start(progress, position='w6', inspect) {
     });
     return nodes.get(id);
   }
-  const document = Object.assign(node('document'),{getElementById:id=>id==='tcard' && !node('list').innerHTML.includes('tcard') ? null : node(id),body:node('body'),documentElement:node('html')});
-  const context = vm.createContext({document,addEventListener:noop,window:{},localStorage,scrollTo:noop,setTimeout:noop,clearTimeout:noop,requestAnimationFrame:noop});
+  const document = Object.assign(node('document'),{getElementById:id=>['gcard','tcard'].includes(id) && !node('list').innerHTML.includes(id) ? null : node(id),body:node('body'),documentElement:node('html')});
+  const context = vm.createContext({document,addEventListener:noop,window:{},localStorage,scrollTo:noop,setTimeout:noop,clearTimeout:noop,clearInterval:noop,setInterval:noop,requestAnimationFrame:noop});
   vm.runInContext(app,context);
   assert.doesNotMatch(node('list').innerHTML,/Загрузка/);
   if(inspect)return inspect(expr=>vm.runInContext(expr,context));
@@ -62,7 +62,7 @@ for(const position of ['w15','g15']){
       if(position==='g15'){
         assert.equal(next('LES().previous.by.q1.ans[0][0]'),'μηδέν');
         assert.equal(next('LES().stage'),'q1');
-        assert.equal(next('lesStatic(lesS("q1"),0)[0].ru'),'Один друг');
+        assert.equal(next('lesStatic(lesS("q1"),0)[0].ru'),'Три друга');
       }
     });
   });
@@ -97,7 +97,48 @@ console.log('Vocabulary lessons contain only new cards, including saved queues')
 
 const one={kind:'les',stage:'q2',bi:0,bl:{0:[{t:'g16',u:'u2',ru:'Один друг',ko:'ένας φίλος'}]},ans:{0:['ένας φίλος']},res:{}};
 start({les:{g:'g16',stage:'q2',view:'ex',started:true,by:{q2:one},qa:{}}},'g16',read=>{
-  assert.equal(read('LES().by.q1.stage'),'q1');
-  assert.equal(read('LES().by.q1.ans[0][0]'),'ένας φίλος');
-  assert.equal(read('LES().by.q1.bl[0][0].u'),'u1');
+  assert.equal(read('LES().previous.by.q2.ans[0][0]'),'ένας φίλος');
+  assert.equal(read('LES().stage'),'q1');
+  assert.equal(read('LES().started'),false);
 });
+for(const [i,step] of JSON.parse(data).course.entries()){
+  assert.equal(+step.id.slice(1),i+1);
+  if(i>=14)assert.equal(step.k,i%2?'g':'w');
+  if(i>=16)continue;
+  start({},step.id,read=>{
+    assert.equal(read("S.ttab"),step.k);
+    assert.ok(read("$('tsp').textContent").startsWith('Тема '+(i+1)+' · '));
+    if(step.k==='g'){
+      assert.equal(read('!!LBY.allkr'),![1,3].includes(i+1));
+      assert.ok(read("LSTG.every(st=>st.kind!=='mix')"));
+    }
+  });
+}
+start({les:{g:'g14',stage:'end',by:{},started:true}},'g14',read=>{
+  assert.equal(read('LES().stage'),'q1');
+  assert.ok(read('D.tables.find(t=>t.n===4).parts.some(p=>p.title.startsWith("4г")&&p.rows.length===3)'));
+  read("LES().started=true;lesGo('allkr');genBlock(LS(),0);exUpd()");
+  assert.match(read("$('gcard').innerHTML"),/Показать перевод/);
+  assert.doesNotMatch(read("$('gcard').innerHTML"),/textarea|Неверно/);
+  read("translateCard(LS(),'show')");
+  assert.match(read("$('gcard').innerHTML"),/Неверно/);
+  read("translateCard(LS(),'bad');translateCard(LS(),'ok')");
+  assert.equal(read("LS().card.marks.length"),1);
+  start(JSON.parse(read('JSON.stringify(ST)')),'g14',next=>{
+    assert.match(next("$('gcard').innerHTML"),/2 \/ 5/);
+    next("for(let i=1;i<5;i++){translateCard(LS(),'show');translateCard(LS(),'ok')}");
+    assert.match(next("$('gcard').innerHTML"),/4 из 5/);
+    assert.match(next("$('gcard').innerHTML"),/Дальше/);
+    assert.match(next("$('gcard').innerHTML"),/Ещё блок/);
+    next("lesGo('q1','ex')");
+    assert.match(next("$('gcard').innerHTML"),/textarea/);
+  });
+});
+start({},'g16',read=>{
+  read("S.app='rev';S.rtab='g';ST.grd='kr';newSeries();genBlock(GS(),0);exUpd()");
+  assert.match(read("$('gcard').innerHTML"),/Показать перевод/);
+  assert.ok(read('GS().bl[0].every(x=>!GBY[x.t].nokr)'));
+  read("for(let i=0;i<10;i++){translateCard(GS(),'show');translateCard(GS(),'ok')}");
+  assert.match(read("$('gcard').innerHTML"),/10 из 10/);
+});
+console.log('Numbered headings, lesson migration, cards, reload and review OK');

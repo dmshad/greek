@@ -12,20 +12,14 @@ def patch(src,rules,name):
         src=src.replace(old,new)
     return src
 APP=[
- (" if(!LBY[ST.les.stage])", """ // В Т16 убран счёт, прежняя вторая часть стала первой.
- if(CURG.id==='g16'&&CURG.revision===2&&ST.les.revision!==2){
-  const L=ST.les,old=L.by;
-  L.revision=2;
-  if(Object.keys(old).length){
-   const {q2,...retired}=old;
-   L.previous={by:retired,stage:L.stage,qa:L.qa};
-   L.by={};L.qa={};L.stage='q1';L.view='th';
-   if(q2){
-    L.by.q1=q2;q2.stage='q1';
-    for(const block of Object.values(q2.bl||{}))for(const x of block||[])x.u='u1';
-    for(const block of Object.values(q2.res||{}))for(const r of block||[])if(r&&r.x)r.x.u='u1';
-   }
-  }
+ (" if(!LBY[ST.les.stage])", """ // При замене содержания сохраняем прежние ответы отдельно от нового урока.
+ const L=ST.les;
+ if(CURG.revision&&L.revision!==CURG.revision){
+  if(Object.keys(L.by).length)L.previous={by:L.by,stage:L.stage,qa:L.qa,revision:L.revision};
+  Object.assign(L,{revision:CURG.revision,by:{},qa:{},stage:PARTS[0].id,view:'th',started:false});
+ }
+ if(L.stage==='mixrk'||L.stage==='mixkr'){
+  L.stage=L.stage==='mixkr'&&!CURG.nokr?'allkr':'all';L.view='ex';
  }
  if(!LBY[ST.les.stage])""", 1),
  (' const mts=(D.meta', " // До разделения чисел позиция g15 обозначала объединённый урок.\n if(user&&user.cur==='g15')user.cur='w15';\n const mts=(D.meta", 1),
@@ -109,14 +103,11 @@ APP=[
  (",rw=REG.filter(WK);",";",1),
  (r"""Плохо помню — остальной словарь (${rw.length}):
 ${rw.map(f).join('\n')||'—'}""","",1),
- # первая грамматическая тема (нет прошлых тем в банке): без «смешанных» — они повторяли бы «всю тему»
- ("const PARTS=CURG&&CURG.parts?CURG.parts:[];",
-  "const PARTS=CURG&&CURG.parts?CURG.parts:[];const PREVG=CURG?GTOP.filter(g=>g.n<CURG.n&&(!OFF||BANK.has(g.id))).length:0;",1),
- ("{id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:10,dir:'rk',extra:2},",
-  "...(PREVG?[{id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:10,dir:'rk',extra:2}]:[]),",1),
- ("...(CURG&&CURG.nokr?[]:[{id:'mixkr'","...(CURG&&(CURG.nokr||!PREVG)?[]:[{id:'mixkr'",1),
- ("→ вся тема → смешанные РУС→ГРЕ${CURG.nokr?'':' → ГРЕ→РУС'} → итог.</p>",
-  "→ вся тема${PREVG?' → смешанные РУС→ГРЕ'+(CURG.nokr?'':' → ГРЕ→РУС'):''} → итог.</p>",1),
+ # Только текущая тема в обоих направлениях.
+ (" {id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:10,dir:'rk',extra:2},\n","",1),
+ ("{id:'mixkr',kind:'mix',label:'Смешанные ГРЕ→РУС',size:10,dir:'kr',extra:2}","{id:'allkr',kind:'all',label:'Вся тема ГРЕ→РУС',size:5,dir:'kr',extra:1}",1),
+ ("→ вся тема → смешанные РУС→ГРЕ","→ вся тема РУС→ГРЕ",1),
+ ("BANK.whole(CURG.id,u,8)","BANK.whole(CURG.id,u,st.size)",1),
  # «Дальше» на последнем этапе словарной темы ведёт в «Итог темы»
  ("$('tnx').disabled=fi<0||fi>=FLOW.length-1;","$('tnx').disabled=fi<0;",1),
  ("$('tnx').onclick=()=>{if(!TREADY)return;const fi=FLOW.indexOf(SS().stage);if(fi>=0&&fi<FLOW.length-1)goStage(FLOW[fi+1]);};",
@@ -128,9 +119,7 @@ ${rw.map(f).join('\n')||'—'}""","",1),
  (" <div class=\"gref\"${rk?` data-say=\"${esc(ref)}\"`:''}>${rk?'Ближайший эталон: '"," <div class=\"gref\"${rk?` data-say=\"${esc(x.say||ref)}\"`:''}>${rk?'Ближайший эталон: '",1),
  # скрытие будущего: блоки слов есть и у грамматических шагов (слова, которые вводит тема)
  ("const hidB=new Set(after.filter(s=>s.k==='w').flatMap(s=>(s.b||[]).map(String)));","const hidB=new Set(after.flatMap(s=>(s.b||[]).map(String)));",1),
- # смешанные ГРЕ→РУС: без тем, у которых нет этого направления (nokr)
- ("else if(st.kind==='mix')r=BANK.mix(CURG.id,GTOP.filter(g=>g.n<CURG.n).map(g=>g.id),u);}",
-  "else if(st.kind==='mix')r=BANK.mix(CURG.id,GTOP.filter(g=>g.n<CURG.n&&!(st.dir==='kr'&&g.nokr)).map(g=>g.id),u);}",1),
+ ("else if(st.kind==='mix')r=BANK.mix(CURG.id,GTOP.filter(g=>g.n<CURG.n).map(g=>g.id),u);}","}",1),
  # заголовок блока из заданий разных тем — общий
  ("((GBY[it[0].t]||{}).task_rk||'переведи на греческий'):((GBY[it[0].t]||{}).task_kr||'переведи на русский')",
   "(new Set(it.map(x=>x.t)).size>1?'выполни задания':((GBY[it[0].t]||{}).task_rk||'переведи на греческий')):(new Set(it.map(x=>x.t)).size>1?'переведи на русский':((GBY[it[0].t]||{}).task_kr||'переведи на русский'))",1),
@@ -176,21 +165,51 @@ ${rw.map(f).join('\n')||'—'}""","",1),
  # озвучка: голос выбирается явно по языку (iOS иначе берёт системный голос — русский)
  ("function say(t){if(!window.speechSynthesis)return;speechSynthesis.cancel();t=String(t||'').replace(/[()]/g,'');const u=new SpeechSynthesisUtterance(t);u.lang=LANG.tts;u.rate=rate();speechSynthesis.speak(u);}",
   "function ttsVoice(){const vs=speechSynthesis.getVoices()||[],L=LANG.tts.toLowerCase().replace('_','-'),p=L.split('-')[0];const m=vs.filter(v=>String(v.lang||'').toLowerCase().replace('_','-').split('-')[0]===p);return m.find(v=>v.lang.toLowerCase().replace('_','-')===L&&v.localService)||m.find(v=>v.lang.toLowerCase().replace('_','-')===L)||m[0]||null;}\ntry{if(window.speechSynthesis){speechSynthesis.getVoices();speechSynthesis.addEventListener('voiceschanged',()=>speechSynthesis.getVoices());}}catch(e){}\nfunction say(t){if(!window.speechSynthesis)return;speechSynthesis.cancel();t=String(t||'').replace(/[()]/g,'');const v=ttsVoice();if(!v&&(speechSynthesis.getVoices()||[]).length){if(!say.w){say.w=1;alert('На устройстве нет греческого голоса. Установи: Настройки → Универсальный доступ → Устный контент → Голоса → Греческий.');}return;}const u=new SpeechSynthesisUtterance(t);if(v)u.voice=v;u.lang=v?v.lang:LANG.tts;u.rate=rate();speechSynthesis.speak(u);}",1),
- # Подсказки РУС→ГРЕ и выбор тем для смешанных блоков
+ # При переходе между темами сразу показываем её единственный доступный тип урока.
+ ("if(g&&g.label)return g.label;","",1),
+ ("S.ttab=lsg('ttab','w');","S.ttab=COURSE.steps[COURSE.idxOf(COURSE.view||COURSE.cur)].k;",1),
+ ("$('rtabbar').hidden=!T||a==='wk';","$('rtabbar').hidden=a!=='rev';",1),
+ ("st.kind==='all'?(CURG.allEx||[])","st.id==='all'?(CURG.allEx||[])",1),
+ ("{id:'all',kind:'all',label:'Вся тема',size:8","{id:'all',kind:'all',label:'Вся тема РУС→ГРЕ',size:8",1),
+ ("'Т'+n+' · '+(g?g.title:s.t)","'Тема '+n+' · '+(s.type==='Ч'?'':'Грамматика · ')+(g?g.title:s.t)",1),
+ # Подсказки и заголовки
  ('function hintRK(w){return ', 'function hintRK(w){if(w.hintRK)return w.hintRK;return ', 1),
- ('const PREVG=CURG?GTOP.filter(g=>g.n<CURG.n&&(!OFF||BANK.has(g.id))).length:0;', '\n// С темы 6 задания на алфавит и чтение больше не входят в смешанные блоки.\nconst MIX_PREV=CURG?GTOP.filter(g=>g.n<CURG.n&&(CURG.n<6||g.n>3)&&(!OFF||BANK.has(g.id))):[];\nconst PREVG=MIX_PREV.length;', 1),
- ('const old=GTOP.filter(g=>g.n<CURG.n&&gMod(g).length)', "const old=MIX_PREV.filter(g=>!(st.dir==='kr'&&g.nokr)&&gMod(g).length)", 1),
- ('allowed:GTOP.filter(g=>g.n<CURG.n).map', "allowed:(st.kind==='mix'?MIX_PREV:GTOP.filter(g=>g.n<CURG.n)).map", 1),
- ("BANK.mix(CURG.id,GTOP.filter(g=>g.n<CURG.n&&!(st.dir==='kr'&&g.nokr))", "BANK.mix(CURG.id,MIX_PREV.filter(g=>!(st.dir==='kr'&&g.nokr))", 1),
- (' return L.by[id]||(L.by[id]=', """ // Пересобираем старые смешанные блоки, только если ученик ещё не начал отвечать.
- const saved=L.by[id];
- if(saved&&st.kind==='mix'&&CURG.n>=6){
-  for(const [i,block] of Object.entries(saved.bl)){
-   if(saved.res[i]||(saved.ans[i]||[]).some(Boolean))continue;
-   if(block&&block.some(x=>x&&GBY[x.t]&&GBY[x.t].n<=3))delete saved.bl[i];
+ ("$('tsp').textContent=TLOCAL?'Прогресс сохраняется только на этом устройстве':(wk?", "$('tsp').textContent=!rv?courseHeading():TLOCAL?'Прогресс сохраняется только на этом устройстве':(wk?",1),
+ ("rv?'Весь словарь, кроме текущей темы':'Текущая тема: блоки '+CURB.join(', ')", "'Весь словарь, кроме текущей темы'",1),
+ ("'Грамматика: '+GL(CURG).toLowerCase()+' · '+CURG.title","courseHeading()",1),
+ ("function updT(focus)", """function courseHeading(){
+ const step=COURSE.steps[COURSE.idxOf(COURSE.view||COURSE.cur)];
+ return COURSE.title(step);
+}
+function updT(focus)""",1),
+ ("function blockHTML(s,title,foot)", """// До последней оценки блок остаётся незавершённым.
+function translateCard(s,action){
+ if(!s||s.dir!=='kr'||s.res[s.bi]||!s.bl[s.bi])return;
+ const c=s.card||(s.card={marks:[],shown:false});
+ if(action==='show')c.shown=true;
+ else{
+  if(!c.shown||!['ok','bad'].includes(action))return;
+  c.marks.push({v:action,man:1,e:action==='bad'?'self':''});
+  c.shown=false;
+  if(c.marks.length===s.bl[s.bi].length){
+   s.res[s.bi]=c.marks;delete s.card;bstAdd();
   }
  }
- return L.by[id]||(L.by[id]=""", 1),
+ saveST();exUpd();
+}
+function translateHTML(s,it,title){
+ const c=s.card,k=c?c.marks.length:0,x=it[k];
+ const prompt=/[?？]/.test(x.ru)&&!/[;;]$/.test(x.ko)?x.ko.replace(/[.]?$/,';'):x.ko;
+ return `<div class="tmeta">${title} · ${k+1} / ${it.length}</div>
+ <div class="tp k" lang="el" style="font-size:clamp(24px,6vw,34px);overflow-wrap:anywhere" data-say="${esc(prompt)}">${esc(prompt)}</div>`+
+ (c&&c.shown?`<div class="gp">${ruH(x.ru)}</div>
+ <div class="tbtns">${btn('gbad','Неверно')}${btn('gok','Верно',1)}</div>`:
+ `<p class="hint">Переведи про себя</p><div class="tbtns">${btn('gshow','Показать перевод',1)}</div>`);
+}
+function blockHTML(s,title,foot)""",1),
+ (" if(!rs){h=`<div class=\"tmeta\">${title} · ${rk"," if(!rs&&s.dir==='kr')return translateHTML(s,it,title);\n if(!rs){h=`<div class=\"tmeta\">${title} · ${rk",1),
+ ("  if(a==='gchk')return chkBlock();","  if(['gshow','gok','gbad'].includes(a))return translateCard(s,a.slice(1));\n  if(a==='gchk')return chkBlock();",1),
+ ("markDiff(fx,u,'gdx'):esc(u||'—')} <span class=\"gvt", "markDiff(fx,u,'gdx'):(rk?esc(u||'—'):'')} <span class=\"gvt",1),
 ]
 SHELL=[
  ("<title>Корейский — справочник</title>","<title>Греческий — справочник</title>",1),
@@ -209,6 +228,8 @@ def run():
     # Убираем добор и смешанные серии из словарного урока. Повторение остаётся отдельным.
     app=app[:app.index('function dobor(n)')]+app[app.index('function chunk(a,k)'):]
     app=app[:app.index(' const cur=[...CURS],A=')]+"}\n"+app[app.index('function nextBlock(s)'):]
+    app=app[:app.index(" if(st.kind==='mix'){const old=")]+' '+app[app.index('sl=rot(own,i*st.size,st.size);'):]
+    app=app[:app.index("  (st.kind==='mix'?'Половина")]+"  'Все фразы отрабатывают модели текущей темы.';\n"+app[app.index(' return {sl,prompt:mkGen({dir:s.dir,n:sl.length'):]
     app=patch(app,APP,'app.js'); sh=patch(sh,SHELL,'shell.html')
     open('src/core/app.js','w',encoding='utf-8').write(app)
     open('src/shell.html','w',encoding='utf-8').write(sh)

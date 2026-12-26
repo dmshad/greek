@@ -35,7 +35,7 @@ def syll(w):
 def has_acc(w): return '\u0301' in unicodedata.normalize('NFD', w)
 VERB_FULL = 11          # с какой темы у глаголов на -ω все формы настоящего
 CASE_ACC = 13           # винительный ед. ч.
-PL_NOM = 18             # им. п. мн. ч. (м./ж.; ср. — 20)
+PL_NOM = 14             # именительный множественного числа
 PL_ACC = 22
 
 def noun_forms(art, w, n):
@@ -56,7 +56,7 @@ def noun_forms(art, w, n):
             for e, p in (('α', 'εσ'), ('η', 'εσ')):
                 if b.endswith(e): out.add(b[:-1] + p)
     elif art == 'το':
-        if n >= 20:
+        if n >= PL_NOM:
             if b.endswith('ο'): out.add(b[:-1] + 'α')
             if b.endswith('ι'): out.add(b + 'α')
             if b.endswith('μα'): out.add(b + 'τα')

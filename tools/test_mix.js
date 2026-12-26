@@ -10,28 +10,20 @@ const BANK = vm.runInNewContext(source+'\n;BANK');
 BANK.build(D);
 const GTOP = D.grammar.filter(g=>!g.open&&!g.norev);
 const GBY = Object.fromEntries(GTOP.map(g=>[g.id,g]));
-for (const n of [5,6,7,9,11,13,14]) {
-  const CURG = GBY['g'+n] || {n};
-  for (const dir of ['rk','kr']) {
-    const LBY = {mix:{kind:'mix',dir}};
-    const saved = {bl:{0:[{t:'g1'}],1:[{t:'g3'}],2:[{t:'g1'}]},ans:{1:['α']},res:{2:[{}]}};
-    const api = vm.runInNewContext([
-      section('const MIX_PREV=', 'const PREVG='),
-      section('function lesS(id)', 'const LS='),
-      section('function bankBlock(', 'function offChk('),
-      '({MIX_PREV,lesS,bankBlock})'
-    ].join('\n'),{BANK,GTOP,GBY,CURG,OFF:true,LBY,LES:()=>({by:{mix:saved}})});
-    assert.equal(api.MIX_PREV.some(g=>g.n<=3), n<6);
-    api.lesS('mix');
-    assert.equal(Boolean(saved.bl[0]), n<6);
-    assert.ok(saved.bl[1] && saved.bl[2]);
-    if (n<7) continue;
-    const session={stage:'mix'};
+for(const CURG of GTOP){
+  const api=vm.runInNewContext([
+    section('const PARTS=', 'function lesPool('),
+    section('function bankBlock(', 'function offChk('),
+    '({LSTG,LES,lesS,bankBlock})'
+  ].join('\n'),{BANK,GTOP,GBY,CURG,OFF:true,ST:{les:{g:CURG.id,stage:'mixkr',by:{}}}});
+  assert.ok(!api.LSTG.some(st=>st.kind==='mix'));
+  assert.ok(!api.LES().stage.startsWith('mix'));
+  for(const st of api.LSTG.filter(s=>s.kind==='all')){
+    const session=api.lesS(st.id);
     for(let i=0;i<20;i++){
       const block=api.bankBlock(session,i);
-      assert.equal(block.length,10);
-      assert.equal(block.filter(x=>x.t===CURG.id).length,5);
-      assert.ok(block.every(x=>GBY[x.t].n>3&&GBY[x.t].n<=n));
+      assert.equal(block.length,st.size);
+      assert.ok(block.every(x=>x.t===CURG.id));
     }
   }
 }
@@ -40,4 +32,4 @@ for(const [ko,ru] of [['τι κάνεις;','Что ты делаешь?'],['τ�
   assert.ok(hint(D.words.find(w=>w.ko===ko)).includes(ru));
 }
 assert.equal(hint(D.words.find(w=>w.ko==='ναι')),'');
-console.log('Mixed blocks, saved answers and translation hints OK');
+console.log('Current topic only, saved stages and translation hints OK');
