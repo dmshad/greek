@@ -825,59 +825,44 @@ function markDiff(a,b,cl){const A=[...a],B=[...b],n=A.length,m=B.length,L=Array.
  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=DEQ(A[i],B[j])?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
  const keep=new Array(m).fill(false);let i=0,j=0;while(i<n&&j<m){if(DEQ(A[i],B[j])){keep[j]=true;i++;j++;}else if(L[i+1][j]>=L[i][j+1])i++;else j++;}
  let o='',on=false;B.forEach((c,k)=>{const L2=/[\p{L}\p{N}]/u.test(c),d=!keep[k]&&L2;if(d&&!on){o+=`<span class="${cl||'gdm'}">`;on=true;}if(!d&&on&&(L2||!c.trim()===false)){o+='</span>';on=false;}o+=esc(c);});return o+(on?'</span>':'');}
-// Сохраняем положение до открытия клавиатуры. Safari может сам поднять поле
-// к середине экрана, поэтому считаем по координатам документа, включая панель кнопок.
-function grammarScrollTop(start,bottom,height){
- return Math.max(start,Math.ceil(bottom+12-height));
-}
+// После открытия клавиатуры один раз проверяем, видны ли кнопки.
+// До прокрутки отключаем обработчики, чтобы её события не запустили новый сдвиг.
 function watchGrammarKeyboard(){
  const viewport=window.visualViewport;
  if(!viewport)return;
- let field,start,frame,settle,shift=0;
- function compensate(px){
-  if(px===shift)return;
-  shift=px;
-  document.documentElement.style.setProperty('--keyboard-shift',px?'0 '+px+'px':'none');
+ const list=$('list');
+ let timer,field;
+ function cancel(){
+  clearTimeout(timer);
+  viewport.removeEventListener('resize',schedule);
+  window.removeEventListener('touchmove',cancel);
+  window.removeEventListener('wheel',cancel);
+  field=null;
  }
- function align(){
-  if(!field||field!==document.activeElement||viewport.scale!==1)return;
-  const buttons=field.nextElementSibling;
-  const edge=buttons?.classList.contains('tbtns')?buttons:field;
-  const bottom=edge.getBoundingClientRect().bottom+window.scrollY-shift;
-  const top=grammarScrollTop(start,bottom,viewport.height);
-  // У iOS видимая область может сместиться внутри страницы даже при scrollY = 0.
-  // Эту часть сдвига нельзя отменить отрицательной прокруткой.
-  const y=Math.max(0,top-viewport.offsetTop);
-  if(Math.abs(window.scrollY-y)>1)window.scrollTo(window.scrollX,y);
-  // Если документ короче экрана, сама страница может не прокручиваться.
-  compensate(viewport.offsetTop+window.scrollY-top);
+ function reveal(){
+  const input=field;
+  cancel();
+  if(!input||input!==document.activeElement||viewport.scale!==1)return;
+  const buttons=input.nextElementSibling;
+  const edge=buttons?.classList.contains('tbtns')?buttons:input;
+  const hidden=edge.getBoundingClientRect().bottom-viewport.offsetTop-viewport.height;
+  if(hidden>1)window.scrollBy(0,Math.ceil(hidden)+12);
  }
  function schedule(){
-  if(!field)return;
-  cancelAnimationFrame(frame);frame=requestAnimationFrame(align);
-  clearTimeout(settle);settle=setTimeout(align,350);
+  clearTimeout(timer);
+  timer=setTimeout(reveal,250);
  }
- function stop(){
-  field=null;clearTimeout(settle);cancelAnimationFrame(frame);compensate(0);
- }
- const list=$('list');
  list.addEventListener('focusin',e=>{
   if(!e.target.matches('#gcard .gin'))return;
-  field=e.target;start=window.scrollY;schedule();
+  field=e.target;
+  viewport.addEventListener('resize',schedule);
+  window.addEventListener('touchmove',cancel,{passive:true});
+  window.addEventListener('wheel',cancel,{passive:true});
+  schedule();
  });
- // Дождаться клика по кнопке, прежде чем вернуть карточку на место.
- list.addEventListener('focusout',e=>{
-  if(e.target===field)setTimeout(()=>{if(field===e.target&&document.activeElement!==field)stop();},200);
- });
- list.addEventListener('input',e=>{if(e.target===field)schedule();});
- // После ручной прокрутки оставляем выбор положения ученику.
- window.addEventListener('touchmove',stop,{passive:true});
- window.addEventListener('wheel',stop,{passive:true});
- viewport.addEventListener('resize',schedule);
- viewport.addEventListener('scroll',schedule);
- return stop;
+ list.addEventListener('focusout',e=>{if(e.target===field)cancel();});
 }
-const resetGrammarKeyboard=watchGrammarKeyboard();
+watchGrammarKeyboard();
 function fitTA(){document.querySelectorAll('#gcard textarea.gin').forEach(t=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px';});}
 const tk=t0=>`<span id="gtk" data-t0="${t0}">${sec2(t0)}</span>`;
 // Первая попытка хранится отдельно от разбора ошибок, в том числе при перезагрузке.
@@ -958,7 +943,6 @@ function blockHTML(s,title,foot){if(s.kind==='les'&&!s.bl[s.bi]){const x=lesStat
  return h+'</details>'+foot;}
 function tplK(x){const t=x.bid&&x.alt&&x.alt[0]&&x.alt[0].includes('(')?x.alt[0]:x.ko;return String(t).replace(/\[([^\]|]*)(\|[^\]]*)?\]/g,'$1');}
 function exUpd(){if(!exMode()||!$('gcard'))return;clearInterval(GR.tick);GR.tick=null;
- resetGrammarKeyboard?.();
  const h=S.app==='rev'?revHTML():lesHTML();$('gcard').innerHTML=h;fitTA();
  if($('gtk'))GR.tick=setInterval(()=>{const e=$('gtk');if(e)e.textContent=sec2(+e.dataset.t0);else{clearInterval(GR.tick);GR.tick=null;}},1000);hh();}
 function revHTML(){const s=GS();
@@ -1479,7 +1463,7 @@ $('list').addEventListener('keydown',e=>{if(e.target.id!=='din'||e.key!=='Enter'
 const DVN={ok:['верно','ok'],typo:['описка','ok'],bad:['ошибка','bad'],skip:['подсказка','bad']};
 
 /* ===== Переключатель режима ===== */
-function setApp(a){resetGrammarKeyboard?.();if(S.app==='dlg'&&a!=='dlg')auStop();S.app=a;S.q='';$('q').value='';
+function setApp(a){if(S.app==='dlg'&&a!=='dlg')auStop();S.app=a;S.q='';$('q').value='';
  $('dictbars').hidden=a!=='dict';$('grambars').hidden=a!=='gram';const T=a==='train'||a==='rev'||a==='wk',DL=a==='dlg';$('trainbars').hidden=!T;$('rtabbar').hidden=a!=='rev';$('dlgbars').hidden=!DL;const PG=a==='prog'||a==='stat';$('q').hidden=T||DL||PG;$('tsp').hidden=!(T||DL||PG);
  $('mb').textContent=({dict:'Словарь',gram:'Грамматика',train:'Тема',rev:'Повторение',dlg:'Диалог',prog:'Прогресс',stat:'Статистика',wk:'Плохо помню'})[a]+' ▾';
  $('mm').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===a));

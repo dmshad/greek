@@ -398,25 +398,37 @@ for(const id of ['g15','g17'])start({},id,read=>{
   assert.doesNotMatch(read('revHTML()'),/Автономный режим|Claude/);
 });
 
-// Model both document scroll and the independent iOS visual viewport pan.
+// Simulate a keyboard animation and a browser that fires events on every scroll.
 start({},'g17',read=>{
   read(`
-    let shift=0,edge=470;
-    const events={},view={height:800,scale:1,offsetTop:0,addEventListener:(k,fn)=>events[k]=fn};
-    Object.assign(window,{visualViewport:view,scrollY:0,scrollX:0,scrollTo:(x,y)=>window.scrollY=y,addEventListener:(k,fn)=>events[k]=fn});
-    document.documentElement.style.setProperty=(k,v)=>{if(k==='--keyboard-shift')shift=parseFloat(v.split(' ')[1])||0;};
-    requestAnimationFrame=fn=>fn();globalThis.cancelAnimationFrame=()=>{};
-    const input=document.activeElement={matches:()=>true,nextElementSibling:{classList:{contains:()=>true},getBoundingClientRect:()=>({bottom:edge-window.scrollY+shift})}};
+    const events={},moves=[],timers=new Map();
+    const handlers={
+      addEventListener:(k,fn)=>events[k]=fn,
+      removeEventListener:(k,fn)=>{if(events[k]===fn)delete events[k]}
+    };
+    const view={...handlers,height:800,scale:1,offsetTop:0};
+    Object.assign(window,handlers,{visualViewport:view,scrollBy:(x,y)=>{
+      moves.push(y);events.scroll?.();events.resize?.();
+    }});
+    let id=0,edge=470;
+    setTimeout=fn=>{timers.set(++id,fn);return id};
+    clearTimeout=i=>timers.delete(i);
+    function settle(){for(const [i,fn] of [...timers]){timers.delete(i);fn()}}
+    const input=document.activeElement={matches:()=>true,nextElementSibling:{
+      classList:{contains:()=>true},getBoundingClientRect:()=>({bottom:edge})
+    }};
     watchGrammarKeyboard();
-    $('list').listeners.focusin.at(-1)({target:input});
-    view.height=500;events.resize();
+    const focus=()=>$('list').listeners.focusin.at(-1)({target:input});
+    focus();
+    for(let i=0;i<30;i++){view.height-=10;events.resize()}
+    settle();
   `);
-  assert.equal(read('window.scrollY'),0);
-  assert.equal(read('edge=550;events.resize();window.scrollY'),62);
-  assert.equal(read('window.scrollY=0;view.offsetTop=170;events.scroll();shift'),108);
-  assert.equal(read('events.scroll();shift'),108);
-  assert.equal(read('edge=590;events.resize();shift'),68);
-  assert.equal(read('view.offsetTop=0;window.scrollTo=()=>{};events.resize();shift'),-102);
-  assert.equal(read('events.touchmove();shift'),0);
+  assert.equal(read('moves.length'),0);
+  assert.equal(read('edge=550;view.offsetTop=100;focus();settle();moves.length'),0);
+  assert.equal(read('view.offsetTop=0;focus();settle();moves.join()'),'62');
+  assert.equal(read('for(let i=0;i<50;i++){events.scroll?.();events.resize?.();settle()} moves.length'),1);
+  assert.equal(read('focus();events.touchmove();settle();moves.length'),1);
+  assert.equal(read('focus();document.activeElement=null;settle();moves.length'),1);
+  assert.equal(read('timers.size'),0);
 });
-console.log('Topic introductions, plural examples and keyboard positioning OK');
+console.log('Topic introductions, plural examples and single keyboard adjustment OK');
