@@ -98,9 +98,10 @@ for(const size of [1,6]){
       s.res[i]=block.map(x=>CHK.check(x,x.ko));
       assert.ok(s.res[i].every(r=>r.v==='ok'));
       const html=api.lesHTML();
-      assert.match(html,/Ещё блок/);
+      assert.match(html,i===5?/С первого блока/:/Ещё блок/);
       assert.match(html,/Дальше/);
     }
+    assert.deepEqual(api.lesStatic(s,6),api.lesStatic(s,0));
     assert.equal(api.bankBlock(s,6).length,5);
     api.lesGo(p===CURG.parts.at(-1)?'all':CURG.parts[CURG.parts.indexOf(p)+1].id,'ex');
   }

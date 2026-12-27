@@ -216,5 +216,6 @@ const BANK=(()=>{
    const x=f[Math.random()*f.length|0];used.add(x.id);taken.add(key(x));return item(x,sl.t);}).filter(Boolean);}
  // сколько фраз и моделей покрыто
  function stat(){const r={};for(const g of Object.keys(POOL||{})){const a=all(g);r[g]={n:a.length,parts:Object.fromEntries(Object.entries(POOL[g]).map(([p,x])=>[p,x.length])),u:new Set(a.map(x=>x.u)).size};}return r;}
- return {build,show,item,part,whole,draw,mix,history,mixedIds,rev,stat,has,all};
+ const partSize=(g,p)=>POOL[g]?.[p]?.length||0;
+ return {build,show,item,part,partSize,whole,draw,mix,history,mixedIds,rev,stat,has,all};
 })();

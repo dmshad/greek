@@ -422,9 +422,14 @@ function startWk(){const same=()=>{const a=new Set((ST.wk.q||[]).filter(x=>!x.re
  if(TREADY&&W.some(WK)&&(!ST.wk||ST.wk.ph==='sum'||(ST.wk.q||[]).some(x=>!BY[x.id])||!same())){ST.wk=sessFor('wk',(ST.wk&&ST.wk.dir)||'rk');saveST();}$('list').innerHTML='';setApp('wk');}
 function goStage(id){ST.sess.cur=id;if(!ST.sess.by[id])ST.sess.by[id]=sessFor(id);saveST();updT(true);scrollTo(0,0);}
 function recWk(id,r){const s=ST.stats[id]||(ST.stats[id]=[0,0,0]);s[r==='ok'?0:r==='peek'?1:2]++;if(r!=='ok')ST.weak[id]={on:1,c:0};}
+function wordCount(s){
+ if(!s.q[s.pos].rep)return (s.pos+1)+' / '+s.q.length;
+ const first=s.q.findIndex(x=>x.rep);
+ return 'Повтор ошибок · '+(s.pos-first+1)+' / '+(s.q.length-first);
+}
 function adv(s,r){const it=s.q[s.pos];if(!it.rep){s.res[it.id]=r;s.stage==='wk'?recWk(it.id,r):record(it.id,r);}
  s.pos++;
- if(s.pos>=s.q.length&&!s.rep&&!['all','mix'].includes(STG[s.stage].kind)){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.id]==='bad').map(x=>({id:x.id,rep:1})));}
+ if(s.pos>=s.q.length&&!s.rep&&ST.repeatWords!==false){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.id]==='bad').map(x=>({id:x.id,rep:1})));}
  if(s.pos>=s.q.length){s.ph='sum';bstAdd();s.tail=s.q.slice(-2).map(x=>x.id);const st=STG[s.stage];
   if(st.kind!=='sec'&&s.bi===(st.kind==='mix'?5:st.kind==='all'?1:s.blocks.length-1)&&!s.cov){const ids=[...new Set(s.blocks.flat())];s.cov=ids.length;if(st.kind!=='wk')ST.last=ids;}}
  else s.cur={st:'ask',r:null,v:''};
@@ -464,7 +469,7 @@ function updT(focus){const s=SS(),st=STG[s.stage],wk=S.app==='wk',rv=S.app==='re
  if(s.ph==='sum'){$('tcard').hidden=true;$('tsum').hidden=false;$('tsum').innerHTML=sumHTML(s,st);ta.blur();hh();return;}
  $('tcard').hidden=false;$('tsum').hidden=true;$('tsum').innerHTML='';
  const it=s.q[s.pos],w=BY[it.id],c=s.cur;
- $('tmeta').textContent=(it.rep?'Повтор · ':'')+(s.pos+1)+' / '+s.q.length;
+ $('tmeta').textContent=wordCount(s);
  if(s.dir==='rk'){
   $('tp').className='tp';$('tp').textContent=w.ru;$('tp').removeAttribute('data-say');
   $('thint').textContent=hintRK(w);ta.hidden=false;
@@ -671,7 +676,7 @@ function newSeries(){const o=GS()||{},d=ST.grd;
 const PARTS=CURG&&CURG.parts?CURG.parts:[];
 const mixTopics=dir=>GTOP.filter(g=>CURG&&g.n<CURG.n&&(CURG.n<6||g.n>(CURG.n>=15?5:3))&&
  !(dir==='kr'&&g.nokr)&&BANK.has(g.id));
-const LSTG=[...PARTS.map((p,k)=>({id:p.id,kind:'part',label:'Часть '+(k+1),size:5,dir:'rk',extra:1,p})),
+const LSTG=[...PARTS.map((p,k)=>({id:p.id,kind:'part',label:'Часть '+(k+1),size:5,dir:'rk',extra:1,p,blocks:Math.max(p.ex?.length||0,Math.ceil(BANK.partSize(CURG.id,p.id)/5))})),
  {id:'all',kind:'all',label:CURG&&CURG.n>=14?'Вся тема':'Вся тема РУС→ГРЕ',size:10,dir:'rk',extra:1},
  ...(CURG&&(CURG.nokr||CURG.n>=14)?[]:[{id:'allkr',kind:'all',label:'Вся тема ГРЕ→РУС',size:10,dir:'kr',extra:1}]),
  ...(mixTopics('rk').length?[{id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:10,dir:'rk',extra:2}]:[]),
@@ -715,7 +720,7 @@ function lesS(id){const L=LES(),st=LBY[id];if(!L||!st||st.kind==='end')return nu
  return L.by[id]||(L.by[id]={id:'L'+id+'-'+Date.now(),kind:'les',stage:id,dir:st.dir,bi:0,bl:{},ans:{},res:{}});}
 const LS=()=>{const L=LES();return L?lesS(L.stage):null;};
 function lesStatic(s,i){const st=LBY[s.stage],a=st.kind==='part'?(st.p.ex||[]):[];
- const b=a[i];return b?b.map(x=>{const y=normIt(x,CURG.id,x.u);if(/[()\[\]|]/.test(y.ko)){const t=y.ko;y.ko=BANK.show(t);y.alt=[t,...(y.alt||[])];}return y;}):null;}
+ const b=a[st.blocks?i%st.blocks:i];return b?b.map(x=>{const y=normIt(x,CURG.id,x.u);if(/[()\[\]|]/.test(y.ko)){const t=y.ko;y.ko=BANK.show(t);y.alt=[t,...(y.alt||[])];}return y;}):null;}
 function lesPool(st){const pl=st.kind==='part'?new Set([st.p.id]):null,f=partU(CURG,pl);return gMod(CURG).filter(u=>!f||f.u.has(u.id)).map(u=>({t:CURG.id,u:u.id}));}
 function lesGen(s,i){const st=LBY[s.stage],L=LES(),own=lesPool(st);let sl;
  if(st.kind==='mix'){const old=mixTopics(st.dir).filter(g=>gMod(g).length);
@@ -753,22 +758,26 @@ function genBlock(s,i){if(!s||s.bl[i]||i>=exMax(s)||(i<s.bi&&s.res&&s.res[i]))re
 function bankBlock(s,i){const u=new Set(s.used||[]);let r=null;
  if(s.kind==='rev'){const p=s.plan[i];r=p?BANK.rev(p.sl,u):null;}
  else{const st=LBY[s.stage];if(!st||!CURG)return null;
-  if(st.kind==='part')r=BANK.part(CURG.id,st.p.id,i);
+  if(st.kind==='part')r=BANK.part(CURG.id,st.p.id,i%st.blocks);
   else if(st.kind==='all')return BANK.whole(CURG.id,s.whole||={});
   else if(st.kind==='mix')return BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),s.mix||={});}
  s.used=[...u];return r;}
-function offChk(s,i){exSave();const a=s.ans[i]||[];
- s.res[i]=s.bl[i].map((x,k)=>{const u=(a[k]||'').trim();
-  if(!u||u==='-')return {v:'bad',fix:'',note:'',e:'empty'};
-  if(s.dir==='kr')return {v:'unk',fix:'',note:'',e:''};
-  const r=CHK.check(x,u);
-  if(r.v==='unk')return {v:'unk',fix:r.best||'',note:r.note||'',e:'',dsp:r.typo?0:1,typo:r.typo?1:0};
-  return {v:r.v,fix:r.v==='bad'?(r.best||''):'',note:r.note||'',e:r.v==='bad'?r.kind:''};});
- s.res[i].forEach((r,k)=>{if(r.v!=='unk')grStat(s.bl[i][k].t,r.v!=='bad',1);});bstAdd();saveST();exUpd();}
-function exSelf(k,v){const s=EXA();if(!s||!s.res[s.bi])return;const r=s.res[s.bi][k],x=s.bl[s.bi][k];if(!r||r.v!=='unk')return;
+function offChk(x,u,dir){
+ if(!u||u==='-')return {v:'bad',e:'empty'};
+ if(dir==='au'){
+  const refs=[x.ko,...(x.alt||[])].flatMap(r=>/[()\[\]|]/.test(r)?CHK.expand(r):[r]);
+  if(refs.some(r=>dn(r)===dn(u)))return {v:'ok'};
+  if(refs.some(r=>kn(r)===kn(u)))return {v:'unk',typo:1,note:'Только пробелы.'};
+  return {v:'bad'};
+ }
+ const r=CHK.check(x,u);
+ if(r.v==='unk'||r.v==='typo')return {v:'unk',fix:r.best||'',note:r.note||'',dsp:!r.typo&&r.v==='unk',typo:r.typo||r.v==='typo'};
+ return {v:r.v,fix:r.v==='bad'?(r.best||''):'',note:r.note||'',e:r.v==='bad'?r.kind:''};
+}
+function exSelf(k,v){const s=EXA();if(!s)return;const r=s.card?.result||s.res[s.bi]?.[k],x=s.bl[s.bi][k];if(!r||r.v!=='unk')return;
  r.v=v;r.man=1;if(v==='bad'){r.note='Отмечено вручную.';r.e='self';}
  grStat(x.t,v!=='bad',1);
- if(r.dsp&&s.dir!=='kr')(ST.disp=ST.disp||[]).push({ts:Date.now(),t:x.t,u:x.u||'',bid:x.bid||'',ru:x.ru,ko:x.ko,a:((s.ans[s.bi]||[])[k]||'').trim(),v});
+ if(!s.card?.retry&&r.dsp&&s.dir!=='kr')(ST.disp=ST.disp||[]).push({ts:Date.now(),t:x.t,u:x.u||'',bid:x.bid||'',ru:x.ru,ko:x.ko,a:((s.ans[s.bi]||[])[k]||'').trim(),v});
  saveST();exUpd();}
 function ruH(t){return esc(t).replace(/\((?:[^()]|\([^()]*\))*\)/g,m=>`<span class="ctx">${m}</span>`);}
 // ГРЕ→РУС: ситуация из начала русской фразы — «(Просишь друга)» — видна и над корейской
@@ -778,18 +787,27 @@ function unkHTML(s,i,k,x,r,u,rk){const ref=rk?(r.fix||x.ko):x.ru;
  <div class="gv unk">${rk?markDiff(ref,u,'gdx'):esc(u)} <span class="gvt">${rk?(r.typo?'опечатка?':'не распознано'):'сверь сам'}</span></div>
  <div class="gref"${rk?` data-say="${esc(x.say||ref)}"`:''}>${rk?'Ближайший эталон: '+markDiff(u,ref):'Эталон: '+esc(ref)}</div>
  ${rk?`<div class="gunk">${r.note?esc(r.note):'Автоматически не распознано. Если твой вариант тоже верен — засчитай.'}</div>`:''}
- <div class="gft"><span class="gtt">${GL(GBY[x.t])}</span><span><button class="chip gfl" data-a="gself" data-v="ok" data-k="${k}">${rk?'Засчитать':'Верно'}</button> <button class="chip gfl" data-a="gself" data-v="bad" data-k="${k}">${rk?'Моя ошибка':'Неверно'}</button></span></div></div>`;}
-async function chkBlock(){const s=EXA();if(!s)return;const i=s.bi,sid=s.id,key=sid+'|c'+i;if(GR.ck[key]||!s.bl[i]||s.res[i])return;if(s.dir==='au'){exSave();return auChk(s,i);}
- if(OFF)return offChk(s,i);
- exSave();GR.ck[key]={t0:Date.now()};delete GR.err[key];exUpd();
- try{const sm=await SMP();if(!sm)throw {code:'no_sample'};
-  const r=await sm.json(chkPrompt(s,i),{cache:false});
-  if(exById(sid)!==s)return;if(!Array.isArray(r)||r.length<s.bl[i].length)throw {code:'invalid_json'};
-  s.res[i]=s.bl[i].map((x,k)=>{const o=r[k]||{},u=((s.ans[i]||[])[k]||'').trim(),emp=!u||u==='-';const v0=emp?'bad':(['ok','typo','bad'].includes(o.v)?o.v:'bad'),v=v0==='typo'?'unk':v0;
-   return {v,fix:String(o.fix||''),note:v==='bad'?String(o.note||''):v0==='typo'?'Похоже на опечатку. Если это опечатка — «Засчитать»; если не помнил — «Моя ошибка».':'',e:emp?'empty':String(o.e||''),typo:v0==='typo'?1:0};});
-  s.res[i].forEach((r,k)=>grStat(s.bl[i][k].t,r.v!=='bad',1));bstAdd();saveST();
- }catch(e){if(exById(sid)===s)GR.err[key]=emsg(e);}
- finally{delete GR.ck[key];if(EXA()===s)exUpd();}}
+ <div class="gft"><span class="gtt">${GL(GBY[x.t])}</span><span><button class="chip gfl" data-a="gself" data-v="ok" data-k="${k}">${rk?(r.typo?'Опечатка':'Засчитать'):'Верно'}</button> <button class="chip gfl" data-a="gself" data-v="bad" data-k="${k}">${rk?'Моя ошибка':'Неверно'}</button></span></div></div>`;}
+async function chkBlock(skip=false){
+ const s=EXA();if(!s||s.res[s.bi]||!s.bl[s.bi])return;
+ const i=s.bi,c=grammarCard(s),k=cardIndex(c),x=s.bl[i][k],key=s.id+'|c'+i;
+ if(c.result||GR.ck[key])return;
+ const u=skip?'-':cardAnswer(s,c,k).trim();if(!u)return;
+ if(skip)setCardAnswer(s,c,k,u);
+ delete GR.err[key];
+ if(OFF||s.dir==='au'||u==='-')c.result=offChk(x,u,s.dir);
+ else{
+  GR.ck[key]={t0:Date.now()};exUpd();
+  try{
+   const sm=await SMP();if(!sm)throw {code:'no_sample'};
+   const [r]=await sm.json(chkPrompt({dir:s.dir,bl:[[x]],ans:[[u]]},0),{cache:false});
+   if(!r||!['ok','typo','bad'].includes(r.v))throw {code:'invalid_json'};
+   c.result={v:r.v==='typo'?'unk':r.v,typo:r.v==='typo',fix:String(r.fix||''),note:String(r.note||''),e:String(r.e||'')};
+  }catch(e){GR.err[key]=emsg(e);}
+  finally{delete GR.ck[key];}
+ }
+ saveST();if(EXA()===s)exUpd();
+}
 async function exWhy(k){const s=EXA();if(!s)return;const i=s.bi,r=s.res[i]&&s.res[i][k],key=s.id+'|'+i+'|'+k;if(!r||r.why||GR.why[key])return;
  GR.why[key]=1;delete r.whyErr;exUpd();
  try{const sm=await SMP();if(!sm)throw {code:'no_sample'};const a=await sm(whyPrompt(s,i,k),{cache:false});r.why=String(a.text||'').trim();saveST();}
@@ -797,7 +815,7 @@ async function exWhy(k){const s=EXA();if(!s)return;const i=s.bi,r=s.res[i]&&s.re
 function grStat(){} // статистика грамматики по темам не ведётся (12.10)
 function exFlip(k){const s=EXA(),r=s.res[s.bi][k],t=s.bl[s.bi][k].t,was=r.v!=='bad';
  r.v=was?'bad':'ok';r.man=1;if(r.v==='bad'&&!r.note)r.note='Отмечено вручную.';grStat(t,was,-1);grStat(t,!was,1);saveST();exUpd();}
-function exSave(){const s=EXA();if(!s||!s.bl[s.bi]||s.res[s.bi]||!$('gcard'))return;const v=[...document.querySelectorAll('#gcard .gin')].map(x=>x.value);if(v.length)s.ans[s.bi]=v;saveST();}
+function exSave(){if(EXA()&&$('gcard'))saveST();}
 function grCov(s){const ids=new Set(),ts=new Set();
  for(let i=0;i<s.plan.length;i++){const it=s.bl[i];if(!it||!s.res[i])continue;const m={};[...s.plan[i].w,...s.plan[i].c].forEach(id=>{if(BY[id])m[kn(BY[id].ko)]=id;});
   it.forEach(x=>{ts.add(x.t);x.w.forEach(k=>{const id=m[kn(k)];if(id)ids.add(id);});});}
@@ -809,29 +827,60 @@ function markDiff(a,b,cl){const A=[...a],B=[...b],n=A.length,m=B.length,L=Array.
  let o='',on=false;B.forEach((c,k)=>{const L2=/[\p{L}\p{N}]/u.test(c),d=!keep[k]&&L2;if(d&&!on){o+=`<span class="${cl||'gdm'}">`;on=true;}if(!d&&on&&(L2||!c.trim()===false)){o+='</span>';on=false;}o+=esc(c);});return o+(on?'</span>':'');}
 function fitTA(){document.querySelectorAll('#gcard textarea.gin').forEach(t=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px';});}
 const tk=t0=>`<span id="gtk" data-t0="${t0}">${sec2(t0)}</span>`;
-// До последней оценки блок остаётся незавершённым.
-function translateCard(s,action){
- if(!s||s.dir!=='kr'||s.res[s.bi]||!s.bl[s.bi])return;
- const c=s.card||(s.card={marks:[],shown:false});
- if(action==='show')c.shown=true;
+// Первая попытка хранится отдельно от разбора ошибок, в том числе при перезагрузке.
+function grammarCard(s){return s.card||={marks:[],shown:false};}
+function cardIndex(c){return c.retry?c.retry[c.pos]:c.marks.length;}
+function cardAnswer(s,c,k){return (c.retry?c.draft:s.ans[s.bi]?.[k])||'';}
+function setCardAnswer(s,c,k,v){
+ if(c.retry)c.draft=v;
+ else (s.ans[s.bi]||=[])[k]=v;
+}
+function advanceCard(s,r){
+ const c=s.card,it=s.bl[s.bi];
+ if(!c||!r||r.v==='unk')return;
+ c.shown=false;delete c.result;delete c.draft;
+ if(c.retry)c.pos++;
  else{
-  if(!c.shown||!['ok','bad'].includes(action))return;
-  c.marks.push({v:action,man:1,e:action==='bad'?'self':''});
-  c.shown=false;
-  if(c.marks.length===s.bl[s.bi].length){
-   s.res[s.bi]=c.marks;delete s.card;bstAdd();
+  c.marks.push(r);
+  if(c.marks.length===it.length&&ST.repeatGrammar!==false){
+   c.retry=c.marks.flatMap((m,k)=>m.v==='bad'?[k]:[]);c.pos=0;
   }
  }
- saveST();exUpd();
+ if(c.marks.length===it.length&&(!c.retry||c.pos===c.retry.length)){
+  s.res[s.bi]=c.marks;delete s.card;bstAdd();
+ }
+ saveST();scrollTo(0,0);exUpd();
+ const input=document.querySelector('#gcard .gin');if(input)input.focus();
 }
-function translateHTML(s,it,title){
- const c=s.card,k=c?c.marks.length:0,x=it[k];
- const prompt=/[?？]/.test(x.ru)&&!/[;;]$/.test(x.ko)?x.ko.replace(/[.]?$/,';'):x.ko;
- return `<div class="tmeta">${title} · ${k+1} / ${it.length}</div>
- <div class="tp k" lang="el" style="font-size:clamp(24px,6vw,34px);overflow-wrap:anywhere" data-say="${esc(prompt)}">${esc(prompt)}</div>`+
- (c&&c.shown?`<div class="gp">${ruH(x.ru)}</div>
- <div class="tbtns">${btn('gbad','Неверно')}${btn('gok','Верно',1)}</div>`:
- `<p class="hint">Переведи про себя</p><div class="tbtns">${btn('gshow','Показать перевод',1)}</div>`);
+function translateCard(s,action){
+ if(!s||s.dir!=='kr'||s.res[s.bi]||!s.bl[s.bi])return;
+ const c=grammarCard(s);
+ if(action==='show'){c.shown=true;saveST();exUpd();}
+ else if(c.shown&&['ok','bad'].includes(action))advanceCard(s,{v:action,man:1,e:action==='bad'?'self':''});
+}
+function cardHTML(s,it,title,gc,ce){
+ const c=grammarCard(s),k=cardIndex(c),x=it[k],r=c.result,au=s.dir==='au';
+ const count=c.retry?'Повтор ошибок · '+(c.pos+1)+' / '+c.retry.length:(k+1)+' / '+it.length;
+ let h=`<div class="tmeta">${title} · ${count}</div>`;
+ if(s.dir==='kr'){
+  const prompt=/[?？]/.test(x.ru)&&!/[;;]$/.test(x.ko)?x.ko.replace(/[.]?$/,';'):x.ko;
+  return h+`<div class="tp k" lang="el" style="font-size:clamp(24px,6vw,34px);overflow-wrap:anywhere" data-say="${esc(prompt)}">${esc(prompt)}</div>`+
+   (c.shown?`<div class="gp">${ruH(x.ru)}</div><div class="tbtns">${btn('gbad','Неверно')}${btn('gok','Верно',1)}</div>`:
+    `<p class="hint">Переведи про себя</p><div class="tbtns">${btn('gshow','Показать перевод',1)}</div>`);
+ }
+ const u=cardAnswer(s,c,k);
+ if(r?.v==='unk')return h+unkHTML(s,s.bi,k,x,r,u,true);
+ h+=au?`<div class="tbtns"><button class="tb" data-say="${esc(x.ko)}">🔊 Слушать</button></div>`:
+  `<p class="hint">${esc(GBY[x.t]?.task_rk||'Переведи на греческий')}</p><div class="tp">${ruH(x.ru)}</div>`;
+ if(!r)return h+`<textarea class="gin" rows="1" data-k="${k}" lang="${LANG.code}" aria-label="Ответ" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"${gc?' disabled':''}>${esc(u)}</textarea>`+
+  (ce?`<div class="tres bad">${esc(ce)}</div>`:'')+
+  (gc?`<p class="gp">Проверяю… ${tk(gc.t0)}</p>`:`<div class="tbtns">${btn('gskip','Не знаю')}<button class="tb pri" data-a="gchk" id="gchk"${u.trim()?'':' disabled'}>Проверить</button></div>`);
+ const bad=r.v==='bad',ref=r.fix||x.ko,skip=u.trim()==='-';
+ return h+`<div class="gv ${bad?'bad':'ok'}">${skip?'Не знаю':bad?markDiff(ref,u,'gdx'):esc(u)} <span class="gvt">${skip?'':bad?'ошибка':r.man?'засчитано':'верно'}</span></div>
+ <div class="gfix" data-say="${esc(x.say||ref)}">${bad&&!skip?markDiff(u,ref):esc(ref)} ▶</div>`+
+ (au?`<div class="gref">${ruH(x.ru)}</div>`:'')+
+ (bad&&r.note?`<div class="gnote">${esc(r.note)}</div>`:'')+
+ `<div class="tbtns">${skip?'':btn('gmark',bad?'Опечатка':'Не засчитывать')}${btn('gadvance','Дальше',1)}</div>`;
 }
 function blockHTML(s,title,foot){if(s.kind==='les'&&!s.bl[s.bi]){const x=lesStatic(s,s.bi);if(x){s.bl[s.bi]=x;s.ans[s.bi]=s.ans[s.bi]||[];saveST();}}
  const i=s.bi,it=s.bl[i],rs=s.res[i],rk=s.dir==='rk',gk=s.id+'|'+i,ck=s.id+'|c'+i,ge=GR.err[gk],gc=GR.ck[ck],ce=GR.err[ck];
@@ -841,17 +890,10 @@ function blockHTML(s,title,foot){if(s.kind==='les'&&!s.bl[s.bi]){const x=lesStat
  const nk=s.id+'|'+(i+1);
  if(!['mix','all'].includes(LBY[s.stage]?.kind)&&i+1<exMax(s)&&!s.bl[i+1]&&!GR.gen[nk]&&!GR.pf[nk]){GR.pf[nk]=1;setTimeout(()=>genBlock(s,i+1));}
  const a=s.ans[i]||[];let h='';
- if(s.dir==='au')return auBlockHTML(s,it,rs,a,title,foot,gc,ce);
- if(!rs&&s.dir==='kr')return translateHTML(s,it,title);
- if(!rs){h=`<div class="tmeta">${title} · ${rk?(new Set(it.map(x=>x.t)).size>1?'выполни задания':((GBY[it[0].t]||{}).task_rk||'переведи на греческий')):(new Set(it.map(x=>x.t)).size>1?'переведи на русский':((GBY[it[0].t]||{}).task_kr||'переведи на русский'))}</div>`+it.map((x,k)=>
-   `<div class="gi">${s.stage==='mixrk'&&GBY[x.t]?.task_rk?`<div class="hint">${esc(GBY[x.t].task_rk)}</div>`:''}<div class="gq${rk?'':' k'}"${rk?'':` data-say="${esc(x.ko)}"`}><span class="gk">${k+1}</span>${rk?ruH(x.ru):koH(x)}</div>
-   <textarea class="gin" rows="1" data-k="${k}" lang="${rk?LANG.code:'ru'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="${k<it.length-1?'next':'done'}"${gc?' disabled':''}>${esc(a[k]||'')}</textarea></div>`).join('');
-  const n=it.filter((x,k)=>(a[k]||'').trim()).length;
-  h+=ce?`<div class="tres bad">${esc(ce)}</div>`:'';
-  h+=gc?`<p class="gp">Проверяю… ${tk(gc.t0)}</p>`:`<div class="tbtns"><button class="tb pri" data-a="gchk" id="gchk"${n<it.length?' disabled':''}>Проверить · ${n}/${it.length}</button></div><p class="hint">Не знаешь — поставь «-».</p>`;
-  return h;}
+ if(!rs)return cardHTML(s,it,title,gc,ce)+(s.dir==='au'?foot:'');
+ if(s.dir==='au')return auBlockHTML(s,it,rs,a,title,foot);
  const ok=rs.filter(r=>r.v==='ok'||r.v==='typo').length,nu=rs.filter(r=>r.v==='unk').length;
- h=`<div class="tmeta">${title} · проверено</div><div class="tp">${ok} из ${rs.length}${nu?` · ждут решения: ${nu}`:''}</div>`+it.map((x,k)=>{const r=rs[k],u=(a[k]||'').trim(),bad=r.v==='bad';
+ h=`<div class="tmeta">${title} · проверено</div><div class="tp">${ok} из ${rs.length}${nu?` · ждут решения: ${nu}`:''}</div><details><summary class="gp">Разбор ответов</summary>`+it.map((x,k)=>{const r=rs[k],u=(a[k]||'').trim(),bad=r.v==='bad';
   if(r.v==='unk')return unkHTML(s,i,k,x,r,u,rk);
   const ref=rk?x.ko:x.ru,fx=r.fix||ref,wk=s.id+'|'+i+'|'+k;
   return `<div class="gi"><div class="gq sm${rk?'':' k'}"${rk?'':` data-say="${esc(x.ko)}"`}><span class="gk">${k+1}</span>${rk?ruH(x.ru):koH(x)}</div>
@@ -860,7 +902,7 @@ function blockHTML(s,title,foot){if(s.kind==='les'&&!s.bl[s.bi]){const x=lesStat
    :`${r.note?`<div class="gnote">${esc(r.note)}</div>`:''}<div class="gref"${rk?` data-say="${esc(x.say||ref)}"`:''}>Эталон: ${esc(rk?tplK(x):ref)}${rk?' ▶':''}</div>`)+
   (r.why?`<div class="gwhy">${txt(r.why)}</div>`:GR.why[wk]?`<p class="gnote">Объясняю…</p>`:r.whyErr?`<div class="gnote">${esc(r.whyErr)}</div>`:'')+
   `<div class="gft"><span class="gtt">${GL(GBY[x.t])}</span><span>${bad&&!OFF&&!r.why&&!GR.why[wk]?`<button class="chip gfl" data-a="gwhy" data-k="${k}">Почему?</button> `:''}<button class="chip gfl" data-a="gfl" data-k="${k}">${bad?'Засчитать':'Не засчитывать'}</button></span></div></div>`;}).join('');
- return h+foot;}
+ return h+'</details>'+foot;}
 function tplK(x){const t=x.bid&&x.alt&&x.alt[0]&&x.alt[0].includes('(')?x.alt[0]:x.ko;return String(t).replace(/\[([^\]|]*)(\|[^\]]*)?\]/g,'$1');}
 function exUpd(){if(!exMode()||!$('gcard'))return;clearInterval(GR.tick);GR.tick=null;
  const h=S.app==='rev'?revHTML():lesHTML();$('gcard').innerHTML=h;fitTA();
@@ -931,12 +973,14 @@ ${bad.map(b=>`- [${b.st.label}] ${(b.s.dir==='rk'?b.x.ru:b.x.ko)||'(текст �
  return `<div class="tmeta">${GL(CURG)} · итог</div><div class="gtitle">${esc(CURG.title)}</div>
  <p class="gp">Посмотри итог и ошибки. Чувствуешь себя уверенно — открывай следующую тему; если нет — вернись к этапам, где были ошибки.</p>
  <textarea id="gsum" readonly rows="12">${esc(t)}</textarea>${courseNextHTML()}<div class="tbtns">${btn('gcopy','Скопировать',0)}</div>`;}
+// Индекс истории растёт, номер блока внутри части начинается заново.
 function lesHTML(){const L=LES();$('tdir').hidden=true;
+ function partDone(s,st){return st.blocks&&(s.bi>=st.blocks||!!s.res[st.blocks-1]);}
  if(!L){$('tst').hidden=true;$('tcnt').textContent='';return `<div class="empty">Текущей грамматической темы с частями нет.</div>`;}
  $('tst').hidden=false;
- $('tst').innerHTML=LSTG.map(x=>`<button class="chip${x.id===L.stage?' on':''}" data-ls="${x.id}">${esc(x.label)}</button>`).join('');
+ $('tst').innerHTML=LSTG.map(x=>`<button class="chip${x.id===L.stage?' on':''}" data-ls="${x.id}">${L.by[x.id]&&partDone(L.by[x.id],x)?'✓ ':''}${esc(x.label)}</button>`).join('');
  {const o=$('tst').querySelector('.on');if(o&&o.scrollIntoView)o.scrollIntoView({inline:'nearest',block:'nearest'});}
- const st=LBY[L.stage],s=lesS(L.stage);$('tcnt').textContent=s&&L.view==='ex'?'Блок '+(s.bi+1):'';
+ const st=LBY[L.stage],s=lesS(L.stage),num=s&&(st.blocks?s.bi%st.blocks:s.bi)+1;$('tcnt').textContent=s&&L.view==='ex'?'Блок '+num+(st.blocks?' / '+st.blocks:''):'';
  if(!L.started)return `<div class="tmeta">${GL(CURG)}</div><div class="gtitle">${esc(CURG.title)}</div>${txt(CURG.meaning)}
   <p class="gp">Этапы: ${PARTS.map((p,k)=>`часть ${k+1} «${esc(p.title)}»`).join(', ')} → ${LSTG.filter(s=>s.kind==='all'||s.kind==='mix').map(s=>s.label).join(' → ')} → итог.</p>
   <p class="gp mut">${OFF?'Автономный режим: упражнения — из банка, проверка — без Claude. «Почему?» и вопросы по теории недоступны.':'«Начать тему» ставит в очередь упражнения ко всем этапам. Готовые блоки сохраняются сразу; генерация идёт, пока страница открыта, и продолжается при следующем открытии.'}</p>
@@ -944,12 +988,12 @@ function lesHTML(){const L=LES();$('tdir').hidden=true;
  if(st.kind==='end')return lesSummary();
  if(st.kind==='part'&&L.view==='th')return lesTheory(st);
  const fi=LSTG.indexOf(st),nx=LSTG[fi+1];
- let f='';if(s.res[s.bi]){f=`<div class="tbtns">${btn('gnext','Ещё блок')}${nx?btn('lnext','Дальше: '+nx.label,1):''}</div>`;}
+ let f='';if(s.res[s.bi]){f=`<div class="tbtns">${btn('gnext',num===st.blocks?'С первого блока':'Ещё блок')}${nx?btn('lnext','Дальше: '+nx.label,1):''}</div>`;}
  const top=st.kind==='part'?`<div class="tbtns ltop">${btn('lth','Теория части')}</div>`:`<div class="tbtns ltop"><button class="tb" data-g="${esc(CURG.id)}">Теория темы</button></div>`;
- return top+blockHTML(s,(st.kind==='part'?st.label+' · ':st.label+' · ')+'блок '+(s.bi+1),f);}
+ return top+blockHTML(s,st.label+' · блок '+num,f);}
 function lesGo(id,view){const L=LES();exSave();L.stage=id;L.view=view||(LBY[id].kind==='part'?'th':'ex');lesS(id);saveST();scrollTo(0,0);exUpd();}
 function lesPump(){const L=LES();if(!L||!L.started||GR.qrun)return;
- for(const st of LSTG){if(st.kind!=='part')continue;const s=lesS(st.id);let ns=0;while(lesStatic(s,ns))ns++;
+ for(const st of LSTG){if(st.kind!=='part')continue;const s=lesS(st.id);const ns=st.p.ex?.length||0;
   const tgt=ns+st.extra;for(let i=0;i<tgt;i++){if(s.bl[i]||(i<s.bi&&s.res&&s.res[i]))continue;if(i<ns){genBlock(s,i);continue;}
    const key=s.id+'|'+i;if(GR.gen[key]||GR.qf[key])continue;
    GR.qrun=true;genBlock(s,i).catch(()=>{GR.qf[key]=1;}).finally(()=>{GR.qrun=false;setTimeout(lesPump,300);});return;}}}
@@ -966,7 +1010,11 @@ $('list').addEventListener('click',e=>{if(!$('gcard'))return;const b=e.target.cl
   if(a==='gaureset'){exSave();delete ST.grs.au;saveST();scrollTo(0,0);return exUpd();}
   if(a==='ggen'){if(s){GR.pf[s.id+'|'+s.bi]=0;genBlock(s,s.bi);}return;}
   if(['gshow','gok','gbad'].includes(a))return translateCard(s,a.slice(1));
-  if(a==='gchk')return chkBlock();
+  if(a==='gchk'||a==='gskip')return chkBlock(a==='gskip');
+  if(a==='gadvance')return advanceCard(s,s.card?.result);
+  if(a==='gmark'){
+   const r=s.card.result;r.v=r.v==='bad'?'ok':'bad';r.man=1;saveST();return exUpd();
+  }
   if(a==='gnext'){if(S.app==='rev')return revNext();exSave();s.bi++;saveST();scrollTo(0,0);return exUpd();}
   if(a==='gfl')return exFlip(+b.dataset.k);
   if(a==='gself')return exSelf(+b.dataset.k,b.dataset.v);
@@ -981,11 +1029,11 @@ $('list').addEventListener('click',e=>{if(!$('gcard'))return;const b=e.target.cl
   return;}
  const t=e.target.closest('#gcard [data-say]');if(t)say(t.dataset.say);});
 $('list').addEventListener('input',e=>{const x=e.target.closest('#gcard .gin');if(!x)return;x.style.height='auto';x.style.height=x.scrollHeight+2+'px';const s=EXA();if(!s)return;
- (s.ans[s.bi]=s.ans[s.bi]||[])[+x.dataset.k]=x.value;const n=s.bl[s.bi].filter((q,k)=>(s.ans[s.bi][k]||'').trim()).length,c=$('gchk');
- if(c){c.disabled=n<s.bl[s.bi].length;c.textContent='Проверить · '+n+'/'+s.bl[s.bi].length;}});
+ setCardAnswer(s,grammarCard(s),+x.dataset.k,x.value);
+ const c=$('gchk');if(c)c.disabled=!x.value.trim();});
 $('list').addEventListener('change',e=>{if(e.target.closest('#gcard .gin'))saveST();});
-$('list').addEventListener('keydown',e=>{const x=e.target.closest('#gcard .gin');if(!x||e.key!=='Enter')return;e.preventDefault();
- const n=document.querySelector(`#gcard .gin[data-k="${+x.dataset.k+1}"]`);if(n)n.focus();else{x.blur();const c=$('gchk');if(c&&!c.disabled)chkBlock();}});
+$('list').addEventListener('keydown',e=>{const x=e.target.closest('#gcard .gin');if(!x||e.key!=='Enter'||e.isComposing)return;e.preventDefault();
+ if(x.value.trim()){x.blur();chkBlock();}});
 function grDir(){if(!TREADY)return;exSave();GS();ST.grd=ST.grd==='rk'?'kr':ST.grd==='kr'?'au':'rk';saveST();scrollTo(0,0);$('list').innerHTML='';renderEX();}
 $('rtab').onclick=e=>{const b=e.target.closest('button');if(!b)return;exSave();const k=tabKey();S[k]=b.dataset.v;try{LSX.setItem(k,S[k]);}catch(x){}
  tabHi();$('list').innerHTML='';render();scrollTo(0,0);};
@@ -1093,7 +1141,8 @@ function xLoad(s){let it;const k=s.k;
  s.bn=(s.bn||0)+1;s.q=it.map((x,i)=>Object.assign({i},x));s.pos=0;s.res={};s.rep=0;s.ph='q';s.cur={st:'ask',v:''};return s;}
 function xRec(it,r){if(it.rep)return;const T=it.st==='au'?ST.au.st:ST[it.st];const x=T[it.sk]||(T[it.sk]=[0,0]);x[r==='ok'?0:1]++;}
 function xAdv(s){const it=s.q[s.pos];if(!it.rep){s.res[it.i]=s.cur.r;xRec(it,s.cur.r);}s.pos++;
- if(s.pos>=s.q.length&&!s.rep&&!['all','mix'].includes(s.kind)){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.i]==='bad').map(x=>Object.assign({},x,{rep:1})));}
+ const repeat=it.st==='au'?ST.repeatWords:it.st==='cjst'?ST.repeatGrammar:true;
+ if(s.pos>=s.q.length&&!s.rep&&repeat!==false){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.i]==='bad').map(x=>Object.assign({},x,{rep:1})));}
  if(s.pos>=s.q.length){s.ph='sum';bstAdd();}else s.cur={st:'ask',v:''};saveST();}
 const dn=s=>String(s||'').normalize('NFC').replace(/[.,!?~'’"“”…·:;()]/g,'').replace(/\s+/g,' ').trim();
 function xCheck(){const s=xSess(),it=s&&s.q&&s.q[s.pos],c=s&&s.cur,ta=$('xa');if(!it||c.st!=='ask')return;const v=ta.value;
@@ -1122,7 +1171,7 @@ function auSumHTML(t){const A=ST.au,rows=t.ws.map(id=>[id,A.st[BY[id].ko]||[0,0]
  return `<div class="tmeta">${esc(t.label)} · итог</div><div class="tp">верно ${ok} · ошибок ${bd}</div><p class="gp">Тема отмечена пройденной — её слова пойдут в «Смешанные» других тем.</p>`+
   (bad.length?`<div class="sh2">Слова с ошибками на слух</div>`+bad.map(([id,x])=>`<div class="sw"><span class="swk" data-say="${esc(BY[id].ko)}">${esc(BY[id].ko)}</span> <span class="mut">${esc(BY[id].ru)} · ошибок ${x[1]}</span></div>`).join(''):'<p class="gp">Ошибок нет.</p>')+
   `<div class="tbtns">${btn('themes','К списку тем',1)}</div>`;}
-function xItemHTML(s){const it=s.q[s.pos],c=s.cur,ko=it.m==='ko';let h=`<div class="tmeta">${it.rep?'Повтор · ':''}${s.pos+1} / ${s.q.length}</div>`;
+function xItemHTML(s){const it=s.q[s.pos],c=s.cur,ko=it.m==='ko';let h=`<div class="tmeta">${wordCount(s)}</div>`;
  if(it.au){h+=`<div class="tbtns">${btn('say','🔊 Слушать',1)}</div>`;if(!c.pl){c.pl=1;setTimeout(()=>{try{say(it.say);}catch(e){}},150);}}
  else h+=`<div class="tp${it.k?' k':''}"${it.k?` data-say="${esc(it.say||it.p)}"`:''}>${esc(it.p)}</div>`;
  h+=it.ph?`<div class="thint">${esc(it.ph)}</div>`:'';
@@ -1170,31 +1219,21 @@ $('list').addEventListener('input',e=>{if(e.target.id!=='xa')return;const s=xSes
 const AULEAD='ДИКТАНТ НА СЛУХ: ученик слышит корейскую фразу (озвучка) и записывает её хангылем; ru — перевод для справки. Каждая фраза — одна короткая реплика, 3–8 слов, без двух реплик через тире и без пояснений в скобках. alt — другие верные записи той же фразы, если они возможны.';
 function GAU(){if(!ST.grau||typeof ST.grau!=='object')ST.grau={};if(!Array.isArray(ST.grau.sel)||!ST.grau.sel.length)ST.grau.sel=GTOP.slice(0,3).map(g=>g.n);return ST.grau;}
 function auRevHTML(s){const A=GAU();if(s&&!Array.isArray(s.plan)){delete ST.grs.au;s=null;}
- if(!s)return `<div class="tmeta">Грамматика на слух · диктант</div><p class="gp">Звучит фраза — запиши её хангылем. Серия 10 блоков по 10 фраз по выбранным темам. Фразы составляет Claude, проверка — сразу, без запроса.</p>`+
+ if(!s)return `<div class="tmeta">Грамматика на слух · диктант</div><p class="gp">Запиши услышанную фразу по-гречески. В серии 10 блоков по 10 фраз из выбранных тем.</p>`+
   GTOP.map(g=>`<label class="gp" style="display:flex;gap:10px;align-items:center;font-size:20px"><input type="checkbox" data-gau="${g.n}"${A.sel.includes(g.n)?' checked':''} style="width:22px;height:22px;flex:none"> ${esc(GL(g))} · ${esc(g.title)}</label>`).join('')+
   `<div class="tbtns">${btn('gstart','Начать серию',1)}</div>`;
  const i=s.bi,last=i>=s.plan.length-1;let f='';
  if(s.res[i]){const nx=!last&&!s.bl[i+1];f+=`<div class="tbtns">${btn('gnext',last?'Новая серия':(nx&&GR.gen[s.id+'|'+(i+1)]?'Следующий блок · готовится':'Следующий блок'),1)}</div>`;}
  f+=`<div class="tbtns">${btn('gaureset','Сменить темы')}</div>`;
  return `<p class="hint">Темы: ${A.sel.join(', ')}</p>`+blockHTML(s,'Блок '+(i+1),f);}
-function auChk(s,i){const a=s.ans[i]||[];
- s.res[i]=s.bl[i].map((x,k)=>{const u=(a[k]||'').trim(),refs=[x.ko,...(x.alt||[])].flatMap(r=>/[()\[\]|]/.test(r)?CHK.expand(r):[r]);
-  let v='bad';if(u&&u!=='-'){if(refs.some(r=>dn(r)===dn(u)))v='ok';else if(refs.some(r=>kn(r)===kn(u)))v='typo';}
-  return {v,fix:'',note:v==='typo'?'Только пробелы.':'',e:''};});
- s.res[i].forEach((r,k)=>grStat(s.bl[i][k].t,r.v!=='bad',1));bstAdd();saveST();exUpd();}
-function auBlockHTML(s,it,rs,a,title,foot,gc,ce){let h='';
- if(!rs){h=`<div class="tmeta">${title} · запиши услышанное</div>`+it.map((x,k)=>
-   `<div class="gi"><div class="gq"><span class="gk">${k+1}</span><button class="chip" data-say="${esc(x.ko)}" style="font-size:18px;padding:8px 14px">🔊 Слушать</button></div>
-   <textarea class="gin" rows="1" data-k="${k}" lang="${LANG.code}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="${k<it.length-1?'next':'done'}">${esc(a[k]||'')}</textarea></div>`).join('');
-  const n=it.filter((x,k)=>(a[k]||'').trim()).length;
-  return h+`<div class="tbtns"><button class="tb pri" data-a="gchk" id="gchk"${n<it.length?' disabled':''}>Проверить · ${n}/${it.length}</button></div><p class="hint">Не расслышал — поставь «-».</p>`;}
+function auBlockHTML(s,it,rs,a,title,foot){let h='';
  const ok=rs.filter(r=>r.v!=='bad').length;
- h=`<div class="tmeta">${title} · проверено</div><div class="tp">${ok} из ${rs.length}</div>`+it.map((x,k)=>{const r=rs[k],u=(a[k]||'').trim(),bad=r.v==='bad';
+ h=`<div class="tmeta">${title} · проверено</div><div class="tp">${ok} из ${rs.length}</div><details><summary class="gp">Разбор ответов</summary>`+it.map((x,k)=>{const r=rs[k],u=(a[k]||'').trim(),bad=r.v==='bad';
   return `<div class="gi"><div class="gq sm"><span class="gk">${k+1}</span>${ruH(x.ru)}</div>
   <div class="gv ${bad?'bad':'ok'}">${bad&&u&&u!=='-'?markDiff(x.ko,u,'gdx'):esc(u||'—')} <span class="gvt">${bad?'ошибка':r.v==='typo'?'описка — засчитано':'верно'}</span></div>`+
   `<div class="gfix" data-say="${esc(x.ko)}">${bad&&u&&u!=='-'?markDiff(u,x.ko):esc(x.ko)} ▶</div>`+
   `<div class="gft"><span class="gtt">${GL(GBY[x.t])}</span><span><button class="chip gfl" data-a="gfl" data-k="${k}">${bad?'Засчитать':'Не засчитывать'}</button></span></div></div>`;}).join('');
- return h+foot;}
+ return h+'</details>'+foot;}
 $('list').addEventListener('change',e=>{const c=e.target.closest('#gcard [data-gau]');if(!c)return;const A=GAU(),n=+c.dataset.gau,i=A.sel.indexOf(n);if(c.checked&&i<0)A.sel.push(n);if(!c.checked&&i>=0)A.sel.splice(i,1);A.sel.sort((a,b)=>a-b);saveST();});
 
 /* --- Направление в «Повторении»: сегмент вместо переключателя по кругу --- */
@@ -1216,12 +1255,17 @@ function DS(){const d=ST.dlg||(ST.dlg={});d.sit=d.sit||'any';if(d.tab!=='vo')d.t
 const rate=()=>+ST.rate||0.8;
 const SAMPLE={ko:'안녕하세요. 만나서 반가워요.',el:'Γεια σας. Χαίρω πολύ.'};
 function openSet(){showSheet(`<div class="top"><div class="gtitle">Настройки</div><button class="x" id="cx" aria-label="Закрыть">×</button></div>`+
+ `<h3>Повтор ошибок</h3><p class="mut">В конце блока каждое задание с ошибкой появится ещё один раз. Опечатки, которые ты засчитал, в повтор не попадут.</p>`+
+ [['repeatWords','Слова'],['repeatGrammar','Грамматика']].map(([key,label])=>
+  `<label class="repeat-setting"><span>${label}</span><input type="checkbox" role="switch" data-repeat="${key}"${ST[key]!==false?' checked':''}></label>`).join('')+
  `<h3>Скорость речи</h3><p class="mut">Одна для всех разделов: слова, грамматика, «На слух», диалоги.</p>`+
  `<div class="drate"><span>Скорость <b id="srv">${rate().toFixed(2)}</b></span><input type="range" id="srng" min="0.1" max="1.2" step="0.05" value="${rate()}"></div>`+
  `<div class="tbtns"><button class="tb" data-say="${esc(SAMPLE[LANG.code]||'')}">Прослушать пример</button></div>`+
  `<p class="mut">Голос — тот, что выбран для языка в настройках телефона.</p>`);}
 $('card').addEventListener('input',e=>{if(e.target.id!=='srng')return;ST.rate=+e.target.value;const v=$('srv');if(v)v.textContent=rate().toFixed(2);});
-$('card').addEventListener('change',e=>{if(e.target.id==='srng')saveST();});
+$('card').addEventListener('change',e=>{const key=e.target.dataset.repeat;
+ if(key==='repeatWords'||key==='repeatGrammar'){ST[key]=e.target.checked;saveST();}
+ else if(e.target.id==='srng')saveST();});
 function unlockTTS(){try{if(window.speechSynthesis&&!DG.ul){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);DG.ul=1;}}catch(e){}}
 function dSitPick(){const d=DS();if(d.sit!=='any')return d.sit;const ks=DSIT.map(x=>x[0]).filter(k=>k!=='any'&&k!==d.lastSit);const k=ks[Math.floor(Math.random()*ks.length)];d.lastSit=k;return k;}
 function dUnflag(){const u=new Set();if(CURG&&CURG.parts)for(const p of CURG.parts)for(const f of (p.unflag||[]))u.add(f);return u;}

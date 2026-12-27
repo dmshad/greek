@@ -180,6 +180,11 @@ table.cj th:first-child{position:sticky;left:0;background:var(--card)}
 .dlis{margin-top:8px;padding:12px 22px;font-size:20px}
 .dtr{margin-top:8px;font-size:16px;padding:4px 12px}
 #din{font-size:25px;padding:10px 12px;display:block;resize:none;overflow:hidden;line-height:1.35;margin-top:16px}
+.repeat-setting{display:flex;align-items:center;justify-content:space-between;min-height:48px;cursor:pointer;border-bottom:1px solid var(--line)}
+.repeat-setting input{appearance:none;-webkit-appearance:none;box-sizing:border-box;width:46px;height:28px;padding:3px;border:0;border-radius:20px;background:var(--mut);cursor:pointer}
+.repeat-setting input:before{content:"";display:block;width:22px;height:22px;border-radius:50%;background:var(--card)}
+.repeat-setting input:checked{background:var(--acc)}.repeat-setting input:checked:before{transform:translateX(18px)}
+#gcard .tp,#gcard .gv,#gcard .gfix{overflow-wrap:anywhere}#gcard summary{cursor:pointer;color:var(--acc)}
 .drate{display:flex;align-items:center;gap:10px;font-size:18px;color:var(--mut);margin:4px 0 10px}.drate input{flex:1}
 .al{padding:10px 8px;border-bottom:1px solid var(--line);border-radius:8px;cursor:pointer}.al.cur{background:var(--accbg)}
 .asp{font-size:16px;color:var(--acc);font-weight:600}.ako{font-size:27px;line-height:1.35;margin-top:2px}.aru{font-size:23px;color:var(--mut);margin-top:2px}

@@ -18,7 +18,7 @@ function start(progress, position='w6', inspect, layout=2, previousApp=null) {
   function node(id) {
     if(!nodes.has(id)) nodes.set(id,{
       textContent:id==='data'?data:'', innerHTML:'', dataset:{}, style:{setProperty:noop},
-      classList:{toggle:noop,add:noop,remove:noop},addEventListener:noop,
+      classList:{toggle:noop,add:noop,remove:noop},listeners:{},addEventListener(type,fn){(this.listeners[type]??=[]).push(fn);},
       querySelector:node,querySelectorAll:()=>[],scrollIntoView:noop,removeAttribute:noop,focus:noop,blur:noop
     });
     return nodes.get(id);
@@ -134,6 +134,8 @@ for(const step of JSON.parse(data).course.filter((s,i)=>s.k==='w' && loaded[i]))
         assert.ok(ids.every(x=>read('CURS').has(x)&&!last.includes(x)));
         last=ids;
         read("adv(SS(),'bad');for(let j=1;j<10;j++)adv(SS(),'ok');updT()");
+        assert.match(read("$('tmeta').textContent"),/Повтор ошибок/);
+        read("adv(SS(),'bad');updT()");
         assert.equal(read('SS().ph'),'sum');
         assert.equal(read("$('tnx').disabled"),false);
         if(i===1)start(JSON.parse(read('JSON.stringify(ST)')),step.id,next=>{
@@ -171,8 +173,10 @@ start({},'w14',read=>{
   assert.equal(read("SS().q.map(x=>x.id).join()"),first);
   assert.equal(read('SS().pos'),1);
   read("for(let i=1;i<10;i++)adv(SS(),'ok')");
+  assert.equal(read('SS().q.length'),11);
+  assert.ok(read('SS().q[10].rep'));
+  read("adv(SS(),'bad')");
   assert.equal(read('SS().ph'),'sum');
-  assert.equal(read('SS().q.length'),10);
 });
 const prior={stage:'all',dir:'rk',bn:1,bi:0,pos:1,ph:'q',res:{'a1-145':'ok'},cur:{st:'shown',v:'έχω'},
   blocks:[['a1-145','a1-096','a1-146']],q:['a1-145','a1-096','a1-146'].map(id=>({id}))};
@@ -221,7 +225,7 @@ for(const [i,step] of JSON.parse(data).course.entries()){
           for(let k=0;k<6;k++){
             read("LS().bi="+k+";genBlock(LS(),LS().bi)");
             if(id==='mixkr')read("for(let j=0;j<10;j++){translateCard(LS(),'show');translateCard(LS(),'ok')}");
-            else read("LS().ans[LS().bi]=LS().bl[LS().bi].map(x=>x.ko);offChk(LS(),LS().bi)");
+            else read("for(const x of LS().bl[LS().bi])advanceCard(LS(),offChk(x,x.ko,'rk'))");
             assert.match(read("$('gcard').innerHTML"),/Ещё блок/);
             assert.match(read("$('gcard').innerHTML"),id==='mixkr'?/Дальше: Итог/:/Дальше: Смешанные ГРЕ→РУС/);
           }
@@ -249,6 +253,8 @@ start({les:{g:'g14',stage:'end',by:{},started:true}},'g14',read=>{
     assert.equal(next('new Set(LS().bl[0].map(x=>x.bid)).size'),10);
     assert.match(next("$('gcard').innerHTML"),/2 \/ 10/);
     next("for(let i=1;i<10;i++){translateCard(LS(),'show');translateCard(LS(),'ok')}");
+    assert.match(next("$('gcard').innerHTML"),/Повтор ошибок · 1 \/ 1/);
+    next("translateCard(LS(),'show');translateCard(LS(),'bad')");
     assert.match(next("$('gcard').innerHTML"),/9 из 10/);
     assert.match(next("$('gcard').innerHTML"),/Дальше/);
     assert.match(next("$('gcard').innerHTML"),/Ещё блок/);
@@ -305,3 +311,77 @@ start({},'g15',read=>{
     assert.equal(next("LS().bl[0].filter(x=>x.t==='g15').length"),5);
   });
 });
+
+// Exercise the actual card buttons and saved settings in the packaged app.
+const clickCard=a=>`$('list').listeners.click.forEach(fn=>fn({target:{closest:q=>q==='#gcard [data-a]'?{dataset:{a:'${a}'}}:null}}))`;
+const toggle=(key,on)=>`$('card').listeners.change.forEach(fn=>fn({target:{dataset:{repeat:'${key}'},checked:${on}}}))`;
+const savedState=read=>JSON.parse(read("LSX.getItem(LSK)"));
+start({},'g17',read=>{
+  read('openSet()');
+  assert.equal(read(`$('card').innerHTML.match(/data-repeat="[a-zA-Z]+" checked/g)?.length`),2);
+  read(toggle('repeatWords',false));
+  read("LES().started=true;lesGo('q1','ex')");
+  assert.equal(read("$('gcard').innerHTML.match(/<textarea/g).length"),1);
+  read("LS().ans[0][0]='[]';chkBlock()");
+  assert.match(read("$('gcard').innerHTML"),/Опечатка/);
+  read(clickCard('gmark'));
+  read(clickCard('gadvance'));
+  for(let i=1;i<5;i++){
+    if(i===1||i===4)read(clickCard('gskip'));
+    else read(`LS().ans[0][${i}]=LS().bl[0][${i}].ko;chkBlock()`);
+    read(clickCard('gadvance'));
+  }
+  assert.equal(read('LS().card.retry.join()'),'1,4');
+  assert.equal(read('LS().res[0]'),undefined);
+  read("setCardAnswer(LS(),LS().card,1,LS().bl[0][1].ko);chkBlock()");
+  start(savedState(read),'g17',next=>{
+    assert.equal(next('ST.repeatWords'),false);
+    assert.match(next("$('gcard').innerHTML"),/Повтор ошибок · 1 \/ 2/);
+    next(clickCard('gadvance'));
+    next(clickCard('gskip'));
+    next(clickCard('gadvance'));
+    assert.equal(next('LS().res[0].map(r=>r.v).join()'),'ok,bad,ok,ok,bad');
+    assert.equal(next('LS().ans[0][1]'),'-');
+    assert.match(next("$('gcard').innerHTML"),/Дальше/);
+    next(toggle('repeatGrammar',false));
+    next(toggle('repeatWords',true));
+    for(let i=1;i<=5;i++){
+      next(clickCard('gnext'));
+      for(let j=0;j<5;j++){next(clickCard('gskip'));next(clickCard('gadvance'));}
+      assert.match(next("$('gcard').innerHTML"),/Дальше/);
+    }
+    next(clickCard('gnext'));
+    start(savedState(next),'g17',again=>{
+      assert.equal(again('ST.repeatGrammar'),false);
+      assert.equal(again('ST.repeatWords'),true);
+      assert.match(again("$('tst').innerHTML"),/✓ Часть 1/);
+      assert.equal(again("$('tcnt').textContent"),'Блок 1 / 6');
+      assert.equal(again('LS().bl[6][0].ru'),again('CURG.parts[0].ex[0][0].ru'));
+    });
+  });
+});
+for(const repeatWords of [true,false])start({repeatWords},'w14',read=>{
+  read("goStage('all');act('dk');act('next');for(let i=1;i<10;i++)adv(SS(),'ok')");
+  if(repeatWords)read("adv(SS(),'ok')");
+  assert.equal(read('SS().ph'),'sum');
+  assert.equal(read('SS().q.length'),repeatWords?11:10);
+  assert.equal(read('ST.stats[SS().q[0].id].join()'),'0,0,1');
+  assert.equal(read('ST.tw[THEME][SS().q[0].id].c'),0);
+});
+console.log('Single cards, retries, saved settings and completed sections OK');
+start({},'g17',read=>{
+  read("S.app='rev';S.rtab='g';ST.grd='au';newSeries();genBlock(GS(),0);exUpd()");
+  assert.match(read("$('gcard').innerHTML"),/Слушать/);
+  assert.equal(read("$('gcard').innerHTML.match(/<textarea/g).length"),1);
+  read(clickCard('gskip'));
+  read(clickCard('gadvance'));
+  for(let i=1;i<10;i++){
+    read(`GS().ans[0][${i}]=GS().bl[0][${i}].ko;chkBlock()`);
+    read(clickCard('gadvance'));
+  }
+  assert.match(read("$('gcard').innerHTML"),/Повтор ошибок/);
+  read(clickCard('gskip'));
+  read(clickCard('gadvance'));
+  assert.match(read("$('gcard').innerHTML"),/9 из 10/);
+});
+console.log('Dictation cards OK');
