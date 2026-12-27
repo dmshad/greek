@@ -114,19 +114,27 @@ const mixWords=COURSE.steps.slice(0,lessonNumber-1).filter(t=>t.k==='w')
 const STAGES=""",1),
  ("...(CURB.length?[{id:'all',label:'Вся тема',kind:'all',dir:'rk'},{id:'mixrk',label:'Смешанные РУС→ГРЕ',kind:'mix',dir:'rk'},{id:'mixkr',label:'Смешанные ГРЕ→РУС',kind:'mix',dir:'kr'}]:[])",
   "...(CURB.length?[{id:'all',label:lessonNumber>=14?'Вся тема':'Вся тема РУС→ГРЕ',kind:'all',dir:'rk'},...(lessonNumber>=14?[]:[{id:'allkr',label:'Вся тема ГРЕ→РУС',kind:'all',dir:'kr'}]),...(mixWords.length?[{id:'mixrk',label:'Смешанные РУС→ГРЕ',kind:'mix',dir:'rk'},{id:'mixkr',label:'Смешанные ГРЕ→РУС',kind:'mix',dir:'kr'}]:[])]:[])",1),
- # «вся тема»: блоки поровну, не больше 8 (20 слов → 7+7+6, а не 8+8+4)
- ("if(kind==='all')return chunk(shuf([...CURS,...dobor(4)]),8);",
-  "if(kind==='all'){const a=shuf([...CURS]);return chunk(a,Math.ceil(a.length/Math.ceil(a.length/8)));}",1),
+ # «Вся тема» выдаётся по одному блоку с сохранением истории между сериями.
+ (" if(kind==='all')return chunk(shuf([...CURS,...dobor(4)]),8);","",1),
  (" if(!STAGES.some(x=>x.id===ST.sess.cur))ST.sess.cur=STAGES[0].id;", """ // В старых сохранениях «Вся тема» включала четыре слова из предыдущих тем.
  for(const id of ['all','allkr']){
   const a=ST.sess.by[id];
-  if(!a||!a.blocks||!a.blocks.some(b=>b.some(w=>!CURS.has(w))))continue;
+  if(!a?.blocks?.[a.bi]||a.whole)continue;
   a.blocks=a.blocks.map(b=>b.filter(w=>CURS.has(w)));
   const current=a.q[a.pos];
   a.pos=a.q.slice(0,a.pos).filter(x=>CURS.has(x.id)).length;
   a.q=a.q.filter(x=>CURS.has(x.id));
   if(a.pos>=a.q.length)a.ph='sum';
   else if(current&&!CURS.has(current.id))a.cur={st:'ask',r:null,v:''};
+  const b=a.blocks[a.bi],past=a.blocks.slice(0,a.bi+1).flat();
+  a.whole=BANK.history(past,b,CURS).current;
+  a.blocks.length=a.bi+1;
+  if(a.ph!=='sum'&&b.length<10){
+   if(a.rep){a.q=a.q.filter(x=>!x.rep);a.pos=b.length;a.rep=0;a.cur={st:'ask',r:null,v:''};}
+   const extra=BANK.draw([[...CURS]],a.whole,10-b.length,b);
+   b.push(...extra);a.q.push(...extra.map(id=>({id})));
+  }
+  if(a.bi>=1){a.blocks=[a.blocks[a.bi-1],b];a.bi=1;}
   if(a.cov)a.cov=CURS.size;
  }
  // Старые серии были выданы авансом. Сохраняем показанные блоки и ответы.
@@ -149,52 +157,69 @@ const STAGES=""",1),
  (r"""Плохо помню — остальной словарь (${rw.length}):
 ${rw.map(f).join('\n')||'—'}""","",1),
  # В каждом смешанном блоке пять текущих и пять прошлых заданий.
- ("const s=SS(),n=sessFor(s.stage,", "const s=SS();if(STG[s.stage].kind==='mix')return goStage(s.stage==='mixrk'?'mixkr':'mixrk');const n=sessFor(s.stage,",1),
+ ("function renderT(){tabHi();","function renderT(){tabHi();$('tdir').disabled=false;",1),
+ ("$('tdir').textContent=s.dir==='rk'?", "$('tdir').disabled=st.kind==='all'&&!STG.allkr;$('tdir').textContent=s.dir==='rk'?",1),
+ ("const s=SS(),n=sessFor(s.stage,", "const s=SS();if(STG[s.stage].kind==='all')return STG.allkr?goStage(s.stage==='all'?'allkr':'all'):undefined;if(STG[s.stage].kind==='mix')return goStage(s.stage==='mixrk'?'mixkr':'mixrk');const n=sessFor(s.stage,",1),
  ("if(s.pos>=s.q.length&&!s.rep){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.id]",
-  "if(s.pos>=s.q.length&&!s.rep&&STG[s.stage].kind!=='mix'){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.id]",1),
+  "if(s.pos>=s.q.length&&!s.rep&&!['all','mix'].includes(STG[s.stage].kind)){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.id]",1),
  ("if(s.pos>=s.q.length&&!s.rep){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.i]",
-  "if(s.pos>=s.q.length&&!s.rep&&s.kind!=='mix'){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.i]",1),
+  "if(s.pos>=s.q.length&&!s.rep&&!['all','mix'].includes(s.kind)){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.i]",1),
  (" else{if(!s.blocks||s.bi>=s.blocks.length-1){s.blocks=buildSeries(st.kind);",
-  """ else if(st.kind==='mix'){
-  if(!s.blocks||s.bi>=5){s.blocks=[];s.bi=-1;s.cov=null;}
-  ids=BANK.mixedIds([...CURS],mixWords,s.mix||={});s.blocks.push(ids);s.bi++;
+  """ else if(st.kind==='mix'||st.kind==='all'){
+  if(!s.blocks||s.bi>=(st.kind==='all'?1:5)){s.blocks=[];s.bi=-1;s.cov=null;}
+  ids=st.kind==='all'?BANK.draw([[...CURS]],s.whole||={},10):BANK.mixedIds([...CURS],mixWords,s.mix||={});
+  s.blocks.push(ids);s.bi++;
  }
  else{if(!s.blocks||s.bi>=s.blocks.length-1){s.blocks=buildSeries(st.kind);""",1),
- ("st.kind!=='sec'&&s.bi===s.blocks.length-1","st.kind!=='sec'&&s.bi===(st.kind==='mix'?5:s.blocks.length-1)",2),
+ ("st.kind!=='sec'&&s.bi===s.blocks.length-1","st.kind!=='sec'&&s.bi===(st.kind==='mix'?5:st.kind==='all'?1:s.blocks.length-1)",2),
  (" const A=ST.au,bad=id=>((A.st[BY[id].ko]||[0,0])[1]||0)>0,other=A.done.filter(d=>d!==t.id).map(auTh).filter(Boolean).flatMap(x=>x.ws).filter(id=>BY[id]);",
   " const prior=ST.au.done.filter(d=>d!==t.id).map(auTh).filter(Boolean).map(x=>x.ws);",1),
  (""" const own=[...t.ws.filter(bad),...shuf(t.ws.filter(id=>!bad(id)))],oth=[...shuf(other.filter(bad)),...shuf(other.filter(id=>!bad(id)))].slice(0,own.length);
  const ob=chunk(shuf(own),5),xb=chunk(oth,5);return ob.map((b,i)=>shuf([...b,...(xb[i]||[])]));}""",
   " return Array.from({length:Math.ceil(t.ws.length/5)},()=>BANK.mixedIds(t.ws,prior,state));}",1),
+ ("if(st.kind==='all')return chunk(shuf(t.ws),10);","if(st.kind==='all')return Array.from({length:Math.ceil(t.ws.length/10)},()=>BANK.draw([t.ws],state,10));",1),
  ("function auSeries(t,st){","function auSeries(t,st,state={}){",1),
  ("s.blocks=auSeries(t,st);","s.blocks=auSeries(t,st,s.mix||={});",1),
  ("const PARTS=CURG&&CURG.parts?CURG.parts:[];", """const PARTS=CURG&&CURG.parts?CURG.parts:[];
-const mixTopics=dir=>GTOP.filter(g=>CURG&&g.n<CURG.n&&(CURG.n<6||g.n>3)&&
+const mixTopics=dir=>GTOP.filter(g=>CURG&&g.n<CURG.n&&(CURG.n<6||g.n>(CURG.n>=15?5:3))&&
  !(dir==='kr'&&g.nokr)&&BANK.has(g.id));""",1),
  (""" {id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:10,dir:'rk',extra:2},
- {id:'mixkr',kind:'mix',label:'Смешанные ГРЕ→РУС',size:10,dir:'kr',extra:2},""", """ ...(CURG&&(CURG.nokr||CURG.n>=14)?[]:[{id:'allkr',kind:'all',label:'Вся тема ГРЕ→РУС',size:5,dir:'kr',extra:1}]),
+ {id:'mixkr',kind:'mix',label:'Смешанные ГРЕ→РУС',size:10,dir:'kr',extra:2},""", """ ...(CURG&&(CURG.nokr||CURG.n>=14)?[]:[{id:'allkr',kind:'all',label:'Вся тема ГРЕ→РУС',size:10,dir:'kr',extra:1}]),
  ...(mixTopics('rk').length?[{id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:10,dir:'rk',extra:2}]:[]),
  ...(CURG&&!CURG.nokr&&mixTopics('kr').length?[{id:'mixkr',kind:'mix',label:'Смешанные ГРЕ→РУС',size:10,dir:'kr',extra:2}]:[]),""",1),
  (" return L.by[id]||(L.by[id]=", """ const saved=L.by[id];
- if(saved&&st.kind==='mix'&&!saved.mix){
+ if(saved&&((st.kind==='all'&&!saved.whole)||(st.kind==='mix'&&!saved.mix))){
   const b=saved.bl[saved.bi]||[],past=new Set(saved.used||[]);
   for(const [i,block] of Object.entries(saved.bl)){
    if(+i<=saved.bi)continue;
    for(const x of block)past.delete(x.bid);
    delete saved.bl[i];delete saved.ans[i];
   }
+  if(st.kind==='all'){
+   saved.whole={used:[...past],last:b.map(x=>x.bid)};
+   if(b.length&&!saved.res[saved.bi]&&b.length<10)b.push(...BANK.whole(CURG.id,saved.whole,b));
+   return saved;
+  }
   saved.mix=BANK.history([...past],b.map(x=>x.bid),new Set(BANK.all(CURG.id).map(x=>x.id)));
   if(b.length===5&&!saved.res[saved.bi])b.push(...BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),saved.mix,b));
  }
+ if(saved&&st.kind==='mix'&&CURG.n>=15&&!saved.res[saved.bi]){
+  const b=saved.bl[saved.bi],answered=saved.card?.marks.length||0;
+  const skip=(x,i)=>i>=answered&&!saved.ans[saved.bi]?.[i]&&['g1','g3','g5'].includes(x.t);
+  if(b&&b.some(skip)){
+   const extra=BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),saved.mix,b.filter((x,i)=>!skip(x,i)));
+   b.forEach((x,i)=>{if(skip(x,i))b[i]=extra.shift();});
+  }
+ }
  return L.by[id]||(L.by[id]=""",1),
- ("if(i+1<exMax(s)&&!s.bl[i+1]", "if(LBY[s.stage]?.kind!=='mix'&&i+1<exMax(s)&&!s.bl[i+1]",1),
- ("if(st.kind==='end')continue;const s=lesS(st.id);let ns=0;", "if(st.kind==='end'||st.kind==='mix')continue;const s=lesS(st.id);let ns=0;",1),
- ("if(OFF){const key=s.id+'|'+i,r=bankBlock(s,i);","if(OFF||LBY[s.stage]?.kind==='mix'){const key=s.id+'|'+i,r=bankBlock(s,i);",1),
+ ("if(i+1<exMax(s)&&!s.bl[i+1]", "if(!['mix','all'].includes(LBY[s.stage]?.kind)&&i+1<exMax(s)&&!s.bl[i+1]",1),
+ ("if(st.kind==='end')continue;const s=lesS(st.id);let ns=0;", "if(st.kind!=='part')continue;const s=lesS(st.id);let ns=0;",1),
+ ("if(OFF){const key=s.id+'|'+i,r=bankBlock(s,i);","if(OFF||['mix','all'].includes(LBY[s.stage]?.kind)){const key=s.id+'|'+i,r=bankBlock(s,i);",1),
  ("GTOP.filter(g=>g.n<CURG.n&&gMod(g).length)", "mixTopics(st.dir).filter(g=>gMod(g).length)",1),
  ("sl=[...rot(own,i*5,5),...shuf(old).slice(0,5).map", "sl=[...rot(own,i*5,5),...rot(shuf(old),0,5).map",1),
  ("allowed:GTOP.filter(g=>g.n<CURG.n).map","allowed:(st.kind==='mix'?mixTopics(st.dir):GTOP.filter(g=>g.n<CURG.n)).map",1),
  ("Половина фраз — на модели текущей темы, половина — повторение старых тем (по плану).","Чередуй модели текущей и прошлых тем по плану.",1),
- ("BANK.whole(CURG.id,u,8)","BANK.whole(CURG.id,u,st.size)",1),
+ ("r=BANK.whole(CURG.id,u,8)","return BANK.whole(CURG.id,s.whole||={})",1),
  # «Дальше» на последнем этапе словарной темы ведёт в «Итог темы»
  ("$('tnx').disabled=fi<0||fi>=FLOW.length-1;","$('tnx').disabled=fi<0;",1),
  ("$('tnx').onclick=()=>{if(!TREADY)return;const fi=FLOW.indexOf(SS().stage);if(fi>=0&&fi<FLOW.length-1)goStage(FLOW[fi+1]);};",
@@ -257,8 +282,8 @@ const mixTopics=dir=>GTOP.filter(g=>CURG&&g.n<CURG.n&&(CURG.n<6||g.n>3)&&
  ("if(g&&g.label)return g.label;","",1),
  ("S.ttab=lsg('ttab','w');","S.ttab=COURSE.steps[COURSE.idxOf(COURSE.view||COURSE.cur)].k;",1),
  ("$('rtabbar').hidden=!T||a==='wk';","$('rtabbar').hidden=a!=='rev';",1),
- ("st.kind==='all'?(CURG.allEx||[])","st.id==='all'?(CURG.allEx||[])",1),
- ("{id:'all',kind:'all',label:'Вся тема',size:8","{id:'all',kind:'all',label:CURG&&CURG.n>=14?'Вся тема':'Вся тема РУС→ГРЕ',size:8",1),
+ ("st.kind==='all'?(CURG.allEx||[]):[]","[]",1),
+ ("{id:'all',kind:'all',label:'Вся тема',size:8","{id:'all',kind:'all',label:CURG&&CURG.n>=14?'Вся тема':'Вся тема РУС→ГРЕ',size:10",1),
  ("'Т'+n+' · '+(g?g.title:s.t)","'Тема '+n+' · '+(s.type==='Ч'?'':'Грамматика · ')+(g?g.title:s.t)",1),
  # Подсказки и заголовки
  ('function hintRK(w){return ', 'function hintRK(w){if(w.hintRK)return w.hintRK;return ', 1),

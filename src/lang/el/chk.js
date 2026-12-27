@@ -146,10 +146,14 @@ const BANK=(()=>{
  // часть: по кругу, i-й блок
  function part(g,p,i,n=5){const a=(POOL[g]||{})[p]||[];if(!a.length)return null;const L=a.length,st=(i*n)%L;
   const rot=Array.from({length:L},(_,k)=>a[(st+k)%L]);return pick(rot,Math.min(n,L),null,new Set()).map(x=>item(x,g));}
- // вся тема: n случайных из всех частей, без повторов внутри сессии, пока хватает
- function whole(g,used,n=8,taken){const a=all(g);if(!a.length)return null;taken=taken||new Set();let f=a.filter(x=>!used.has(x.id));if(f.length<n){used.clear();f=a;}
-  let r=pick(sh(f),n,null,taken);if(r.length<n)r=r.concat(pick(sh(a),n-r.length,new Set(r.map(x=>x.id)),taken));
-  r.forEach(x=>used.add(x.id));return r.map(x=>item(x,g));}
+ // Одинаковая фраза может встречаться в нескольких частях темы.
+ function whole(g,state,existing=[]){
+  const unique=new Map();
+  for(const x of all(g))if(!unique.has(key(x)))unique.set(key(x),x);
+  const items=new Map([...unique.values()].map(x=>[x.id,x]));
+  const first=existing.map(x=>unique.get(key(x))?.id||x.bid);
+  return draw([[...items.keys()]],state,10-first.length,first).map(id=>item(items.get(id),g));
+ }
  // Один случайный выбор темы и задания на каждое место. История хранится
  // в прогрессе урока и не зависит от того, сколько блоков составляет серия.
  function history(past,last,own,previous){
@@ -165,7 +169,7 @@ const BANK=(()=>{
   };
   return {current:half(true),old:half(false)};
  }
- function draw(groups,state,n,existing){
+ function draw(groups,state,n,existing=[]){
   const used=new Set([...(state.used||[]),...existing]),last=new Set(state.last||[]),block=new Set(existing);
   const out=[],choose=a=>a[Math.floor(Math.random()*a.length)];
   let pools=groups.map(a=>a.filter(id=>!used.has(id)&&!last.has(id))).filter(a=>a.length);
@@ -212,5 +216,5 @@ const BANK=(()=>{
    const x=f[Math.random()*f.length|0];used.add(x.id);taken.add(key(x));return item(x,sl.t);}).filter(Boolean);}
  // сколько фраз и моделей покрыто
  function stat(){const r={};for(const g of Object.keys(POOL||{})){const a=all(g);r[g]={n:a.length,parts:Object.fromEntries(Object.entries(POOL[g]).map(([p,x])=>[p,x.length])),u:new Set(a.map(x=>x.u)).size};}return r;}
- return {build,show,item,part,whole,mix,history,mixedIds,rev,stat,has,all};
+ return {build,show,item,part,whole,draw,mix,history,mixedIds,rev,stat,has,all};
 })();

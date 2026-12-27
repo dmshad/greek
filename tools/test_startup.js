@@ -124,10 +124,23 @@ for(const step of JSON.parse(data).course.filter((s,i)=>s.k==='w' && loaded[i]))
     assert.equal(read('CURS.size'),20);
     assert.ok(read('STAGES.filter(s=>s.kind==="sec").every(s=>wIntroHTML(s).split("lw wli").length===6)'));
     for(const id of modern?['all']:['all','allkr']){
-      const ids=read("sessFor('"+id+"').blocks.flat()");
-      assert.equal(ids.length,20);
-      assert.equal(new Set(ids).size,20);
-      assert.ok(ids.every(id=>read('CURS').has(id)));
+      read("goStage('"+id+"')");
+      let last=[];
+      for(let i=0;i<8;i++){
+        if(i)read("act(SS().bi===1?'ns':'nb')");
+        const ids=read('SS().q.map(x=>x.id)');
+        assert.equal(ids.length,10);
+        assert.equal(new Set(ids).size,10);
+        assert.ok(ids.every(x=>read('CURS').has(x)&&!last.includes(x)));
+        last=ids;
+        read("adv(SS(),'bad');for(let j=1;j<10;j++)adv(SS(),'ok');updT()");
+        assert.equal(read('SS().ph'),'sum');
+        assert.equal(read("$('tnx').disabled"),false);
+        if(i===1)start(JSON.parse(read('JSON.stringify(ST)')),step.id,next=>{
+          next("act('ns')");
+          assert.ok(next('SS().q.map(x=>x.id)').every(x=>!ids.includes(x)));
+        });
+      }
     }
     if(step.id==='w16'){
       assert.ok(read('buildSeries("rev").flat().every(id=>!CURS.has(id))'));
@@ -164,6 +177,7 @@ start({},'w14',read=>{
 const prior={stage:'all',dir:'rk',bn:1,bi:0,pos:1,ph:'q',res:{'a1-145':'ok'},cur:{st:'shown',v:'έχω'},
   blocks:[['a1-145','a1-096','a1-146']],q:['a1-145','a1-096','a1-146'].map(id=>({id}))};
 start({sess:{theme:'25,26,27,28',cur:'all',by:{all:prior}}},'w15',read=>{
+  assert.equal(read('SS().q.length'),10);
   assert.equal(read('SS().q[SS().pos].id'),'a1-146');
   assert.equal(read('SS().cur.st'),'ask');
   assert.equal(read("SS().res['a1-145']"),'ok');
@@ -195,6 +209,9 @@ for(const [i,step] of JSON.parse(data).course.entries()){
         read("LES().started=true;LES().stage='allkr';LES().view='ex'");
         start(JSON.parse(read('JSON.stringify(ST)')),step.id,next=>assert.equal(next('LES().stage'),'mixrk'));
       }
+      read("LES().started=true;lesGo('all');genBlock(LS(),0);exUpd()");
+      assert.equal(read('LS().bl[0].length'),10);
+      assert.ok(read('LS().bl[0].every(x=>x.t===CURG.id)'));
       if(i+1>=7){
         assert.equal(read("LSTG.slice(-3).map(s=>s.id).join()"),'mixrk,mixkr,end');
         for(const id of ['mixrk','mixkr']){
@@ -262,6 +279,29 @@ start({},'w14',read=>{
 start({},'g17',read=>{
   read('XS();ST.au.done=AUT().map(t=>t.id)');
   assert.ok(read('AUT().length>1'));
+  assert.ok(read("AUT().every(t=>{const state={};const blocks=Array.from({length:3},()=>auSeries(t,{kind:'all'},state)).flat();return blocks.every((b,i)=>b.length===10&&new Set(b).size===10&&(!i||b.every(id=>!blocks[i-1].includes(id))))})"));
   assert.ok(read("AUT().every(t=>auSeries(t,{kind:'mix'}).every(b=>b.length===10&&new Set(b).size===10&&b.filter(id=>t.ws.includes(id)).length===5))"));
 });
 console.log('Default lesson launch and ten-item mixed blocks OK');
+
+start({},'g15',read=>{
+  read("LES().started=true;lesGo('all');genBlock(LS(),0)");
+  const saved=JSON.parse(read('JSON.stringify(ST)')),a=saved.les.by.all;
+  delete a.whole;
+  a.bl[0].length=8;
+  a.used=a.bl[0].map(x=>x.bid);
+  a.ans[0]=['δοκιμή'];
+  start(saved,'g15',next=>{
+    assert.equal(next('LS().ans[0][0]'),'δοκιμή');
+    assert.equal(next('new Set(LS().bl[0].map(x=>x.ko)).size'),10);
+    next('genBlock(LS(),1)');
+    assert.equal(next('new Set(LS().bl[0].concat(LS().bl[1]).map(x=>x.ko)).size'),20);
+  });
+  read("lesGo('mixrk');genBlock(LS(),0)");
+  const legacy=JSON.parse(read('JSON.stringify(ST)')),b=legacy.les.by.mixrk.bl[0];
+  b[b.findIndex(x=>x.t!=='g15')]=read("BANK.item(BANK.all('g5')[0],'g5')");
+  start(legacy,'g15',next=>{
+    assert.ok(next("LS().bl[0].every(x=>!['g1','g3','g5'].includes(x.t))"));
+    assert.equal(next("LS().bl[0].filter(x=>x.t==='g15').length"),5);
+  });
+});

@@ -20,7 +20,7 @@ for(const CURG of GTOP){
   assert.equal(mixed.map(st=>st.id).join(),CURG.n<3?'':CURG.n<7?'mixrk':'mixrk,mixkr');
   for(const st of mixed){
     const session=api.lesS(st.id);
-    const previousTopics=GTOP.filter(g=>g.n<CURG.n&&(CURG.n<6||g.n>3)&&!(st.dir==='kr'&&g.nokr));
+    const previousTopics=GTOP.filter(g=>g.n<CURG.n&&(CURG.n<6||g.n>3)&&(CURG.n<15||g.n!==5)&&!(st.dir==='kr'&&g.nokr));
     const pool=topics=>new Set(topics.flatMap(g=>BANK.all(g.id).map(x=>BANK.show(x.ko))));
     const current=pool([CURG]),past=pool(previousTopics),fresh=new Set(),review=new Set();
     let previous=[];
@@ -32,6 +32,7 @@ for(const CURG of GTOP){
       assert.ok(block.every(x=>!previous.includes(x.ko)),CURG.id+' '+i+' '+block.filter(x=>previous.includes(x.ko)).map(x=>x.bid));
       for(const x of block){
         const own=x.t===CURG.id,available=own?current:past,used=own?fresh:review;
+        if(!own)assert.ok(previousTopics.some(g=>g.id===x.t));
         assert.ok(available.has(x.ko));
         if(used.size===available.size)used.clear();
         assert.ok(!used.has(x.ko),CURG.id+' '+st.id+' '+i+' '+x.ko);
@@ -43,10 +44,21 @@ for(const CURG of GTOP){
   }
   for(const st of api.LSTG.filter(s=>s.kind==='all')){
     const session=api.lesS(st.id);
-    for(let i=0;i<20;i++){
+    const pool=new Set(BANK.all(CURG.id).map(x=>BANK.show(x.ko))),seen=new Set();
+    let last=[];
+    assert.equal(st.size,10);
+    for(let i=0;i<Math.ceil(pool.size*3/10)+1;i++){
       const block=api.bankBlock(session,i);
       assert.equal(block.length,st.size);
       assert.ok(block.every(x=>x.t===CURG.id));
+      assert.equal(new Set(block.map(x=>x.ko)).size,10);
+      for(const x of block){
+        if(seen.size===pool.size)seen.clear();
+        assert.ok(pool.has(x.ko)&&!seen.has(x.ko)&&!last.includes(x.ko),CURG.id+' '+i+' '+x.ko);
+        seen.add(x.ko);
+      }
+      last=block.map(x=>x.ko);
+      session.whole=JSON.parse(JSON.stringify(session.whole));
     }
   }
 }
