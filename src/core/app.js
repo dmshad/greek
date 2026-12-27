@@ -1297,7 +1297,10 @@ function openSet(){showSheet(`<div class="top"><div class="gtitle">Настро�
  `<h3>Скорость речи</h3><p class="mut">Одна для всех разделов: слова, грамматика, «На слух», диалоги.</p>`+
  `<div class="drate"><span>Скорость <b id="srv">${rate().toFixed(2)}</b></span><input type="range" id="srng" min="0.1" max="1.2" step="0.05" value="${rate()}"></div>`+
  `<div class="tbtns"><button class="tb" data-say="${esc(SAMPLE[LANG.code]||'')}">Прослушать пример</button></div>`+
- `<p class="mut">Голос — тот, что выбран для языка в настройках телефона.</p>`);}
+ `<p class="mut">Голос — тот, что выбран для языка в настройках телефона.</p>`+
+ (window.APPV?`<h3>Версия ${esc(window.APPV)}</h3>
+ <div class="tbtns"><button class="tb" id="checkUpdate">Проверить обновления</button></div>
+ <div class="mut" id="updateStatus" role="status"></div>`:''));}
 $('card').addEventListener('input',e=>{if(e.target.id!=='srng')return;ST.rate=+e.target.value;const v=$('srv');if(v)v.textContent=rate().toFixed(2);});
 $('card').addEventListener('change',e=>{const key=e.target.dataset.repeat;
  if(key==='repeatWords'||key==='repeatGrammar'){ST[key]=e.target.checked;saveST();}

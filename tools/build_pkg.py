@@ -24,12 +24,20 @@ json.dump({"name":C["name"],"short_name":C["name"],"lang":"ru","start_url":"./",
 # --- service worker: всё приложение в кэше, обновление только по кнопке
 open(out+'/sw.js','w',encoding='utf-8').write("""const VERSION='%s';
 const CACHE='%s'+VERSION;
-const FILES=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(u=>new Request(u,{cache:'reload'})))));});
+const FILES=['./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
+self.addEventListener('install',e=>{e.waitUntil((async()=>{
+ const page=await fetch('./index.html?v='+VERSION,{cache:'no-store'});
+ if(!page.ok||!(await page.clone().text()).includes('window.APPV='+JSON.stringify(VERSION)))throw Error('Version mismatch');
+ const cache=await caches.open(CACHE);
+ await cache.addAll(FILES.map(u=>new Request(u,{cache:'reload'})));
+ await cache.put('./',page.clone());
+ await cache.put('./index.html',page);
+})());});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('%s')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
-self.addEventListener('message',e=>{if(e.data==='skip')self.skipWaiting();});
+self.addEventListener('message',e=>{if(e.data==='skip')e.waitUntil(self.skipWaiting());});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin||new URL(r.url).pathname.endsWith('version.json'))return;
- e.respondWith(caches.match(r,{ignoreSearch:true}).then(h=>h||fetch(r).catch(()=>r.mode==='navigate'?caches.match('./index.html'):undefined)));});
+ if(new URL(r.url).searchParams.has('u'))return;
+ e.respondWith(caches.open(CACHE).then(c=>c.match(r,{ignoreSearch:true}).then(h=>h||fetch(r).catch(()=>r.mode==='navigate'?c.match('./index.html'):undefined))));});
 """%(ver,CP,CP))
 json.dump({'v':ver},open(out+'/version.json','w'))
 # --- index.html: мета, регистрация SW, баннер обновления, версия
@@ -46,19 +54,72 @@ head='''<link rel="manifest" href="manifest.webmanifest">
 a='<title>%s</title>'%C['title'];assert s.count(a)==1
 s=s.replace(a,'<title>%s</title>\n'%C['name']+head)
 tail='''<div id="updbar" hidden style="position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:'''+C['color']+''';color:#fff;font-size:18px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;justify-content:space-between;pointer-events:auto">
-<span style="flex:1">Доступна новая версия</span><button id="updbtn" style="border:0;border-radius:10px;padding:10px 16px;font:inherit;font-size:18px;font-weight:600;background:#fff;color:'''+C['color']+'''">Обновить</button><button id="updx" aria-label="Закрыть" style="border:0;background:none;color:#fff;font-size:26px;line-height:1;padding:4px 6px">×</button></div>
+<span id="updlabel" style="flex:1">Доступна новая версия</span><button id="updbtn" style="border:0;border-radius:10px;padding:10px 16px;font:inherit;font-size:18px;font-weight:600;background:#fff;color:'''+C['color']+'''">Обновить</button><button id="updx" aria-label="Закрыть" style="border:0;background:none;color:#fff;font-size:26px;line-height:1;padding:4px 6px">×</button></div>
 <script>
 (function(){const bar=document.getElementById('updbar'),SW=navigator.serviceWorker;
  const hide=()=>{bar.hidden=true;bar.style.display='none';};const show=()=>{bar.hidden=false;bar.style.display='flex';};hide();
- // проверка версии на сервере (только при сети)
- const check=()=>{if(!navigator.onLine)return;fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.v&&d.v!==window.APPV)show();}).catch(()=>{});};
- // надёжное обновление: сброс кэша приложения и загрузка свежей версии (прогресс не затрагивается)
- const go=async()=>{hide();try{const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('''+json.dumps(CP)+''')).map(k=>caches.delete(k)));}catch(e){}
-  try{if(SW){const me=new URL('./',location.href).href,rs=await SW.getRegistrations();await Promise.all(rs.filter(r=>r.scope===me).map(r=>r.unregister()));}}catch(e){}
-  location.replace(location.pathname+'?u='+Date.now());};
+ let pending,available,dismissed;
+ const status=text=>{const el=document.getElementById('updateStatus');if(el)el.textContent=text;};
+ async function latest(){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+  try{
+   const r=await fetch('version.json?t='+Date.now(),{cache:'no-store',signal:controller.signal});
+   if(!r.ok)throw Error();
+   const {v}=await r.json();
+   if(typeof v!=='string'||!v)throw Error();
+   return v;
+  }finally{clearTimeout(timer);}
+ }
+ async function check(manual=false){
+  if(manual)status('Проверяю…');
+  try{
+   const v=await (pending||=latest().finally(()=>{pending=null;}));
+   if(v.localeCompare(window.APPV,'en',{numeric:true})>0){
+    available=v;
+    const label='Доступна версия '+v;
+    document.getElementById('updlabel').textContent=label;
+    status(label);
+    if(manual||v!==dismissed)show();
+   }else if(manual)status('Установлена последняя версия.');
+  }catch(e){if(manual)status('Не удалось проверить обновления. Проверь подключение к интернету и попробуй ещё раз.');}
+ }
+ document.addEventListener('click',e=>{if(e.target.id==='checkUpdate')check(true);});
+ // Не удаляем рабочую копию до загрузки обновления.
+ const go=async()=>{
+  const btn=document.getElementById('updbtn');
+  btn.disabled=true;btn.textContent='Загрузка…';
+  try{
+   const url=location.pathname+'?u='+Date.now();
+   const page=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout?.(15000)});
+   if(!page.ok||!(await page.text()).includes('window.APPV='+JSON.stringify(available)))throw Error();
+   if(SW){
+    const reg=await SW.getRegistration().catch(()=>null);
+    if(reg){
+     await reg.update().catch(()=>{});
+     const worker=reg.waiting||reg.installing;
+     if(worker){
+      const activate=()=>{if(worker.state==='installed')worker.postMessage('skip');};
+      worker.addEventListener('statechange',activate);
+      activate();
+     }
+    }
+   }
+   location.replace(url);
+  }catch(e){
+   document.getElementById('updlabel').textContent='Не удалось загрузить обновление';
+   btn.disabled=false;btn.textContent='Повторить';
+  }
+ };
  document.getElementById('updbtn').addEventListener('click',go);
- document.getElementById('updx').addEventListener('click',hide);
- if(SW)SW.register('sw.js').then(reg=>{document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){reg.update().catch(()=>{});check();}});}).catch(()=>{});
+ document.getElementById('updx').addEventListener('click',()=>{dismissed=available;hide();});
+ // Проверка версии не зависит от успешной регистрации сервис-воркера.
+ if(SW)SW.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+ const refresh=()=>{if(document.visibilityState==='visible')check();};
+ document.addEventListener('visibilitychange',refresh);
+ window.addEventListener('pageshow',refresh);
+ window.addEventListener('online',refresh);
+ window.addEventListener('focus',refresh);
+ setInterval(refresh,60000);
  check();
  if(location.search.includes('u='))history.replaceState(null,'',location.pathname);})();
 </script>
