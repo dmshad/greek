@@ -89,17 +89,32 @@ for(const step of JSON.parse(data).course.filter((s,i)=>s.k==='w' && loaded[i]))
       for(const id of ['mixrk','mixkr']){
         read("$('tnx').onclick()");
         assert.equal(read('SS().stage'),id);
-        const blocks=read('SS().blocks');
-        assert.equal(blocks.length,6);
-        assert.equal(new Set(blocks.flat()).size,20+Math.min(30,read('mixWords.length')));
-        blocks.forEach((b,i)=>{
-          assert.equal(new Set(b).size,10);
-          assert.equal(b.length,10);
-          assert.equal(b.filter(x=>read('CURS').has(x)).length,5);
-        });
-        start(JSON.parse(read('JSON.stringify(ST)')),step.id,next=>assert.equal(next('SS().stage'),id));
-        for(let i=0;i<6;i++){
-          if(i)read('nextBlock(SS())');
+        const current=read('CURS'),old=new Set(read('mixWords.flat()'));
+        assert.equal(old.size,20*(Number(step.id.slice(1))/2-1));
+        assert.ok(read('mixWords.flat().every(id=>typeof BY[id].block==="number")'));
+        const fresh=new Set(),past=new Set();
+        let previous=[];
+        for(let i=0;i<2*old.size/5+2;i++){
+          if(i)read("act(SS().bi===5?'ns':'nb')");
+          const block=read('SS().q.map(x=>x.id)');
+          assert.equal(block.length,10);
+          assert.equal(new Set(block).size,10);
+          assert.equal(block.filter(x=>current.has(x)).length,5);
+          assert.ok(block.every(x=>!previous.includes(x)));
+          for(const x of block){
+            const pool=current.has(x)?current:old,used=pool===current?fresh:past;
+            assert.ok(pool.has(x));
+            if(used.size===pool.size)used.clear();
+            assert.ok(!used.has(x),step.id+' '+id+' repeated '+x);
+            used.add(x);
+          }
+          previous=block;
+          if(i===5)start(JSON.parse(read('JSON.stringify(ST)')),step.id,next=>{
+            assert.equal(next('SS().stage'),id);
+            assert.equal(next('SS().q.map(x=>x.id).join()'),block.join());
+            next('nextBlock(SS())');
+            assert.ok(next('SS().q.map(x=>x.id)').every(x=>!previous.includes(x)));
+          });
           read("for(let j=0;j<10;j++)adv(SS(),'ok');updT()");
           assert.equal(read('SS().ph'),'sum');
           assert.equal(read("$('tnx').disabled"),false);
@@ -123,6 +138,7 @@ for(const step of JSON.parse(data).course.filter((s,i)=>s.k==='w' && loaded[i]))
 start({},'w14',read=>{
   read("goStage('mixrk');adv(SS(),'ok')");
   const saved=JSON.parse(read('JSON.stringify(ST)')),a=saved.sess.by.mixrk;
+  delete a.mix;
   a.blocks=a.blocks.map(b=>b.slice(0,5));
   a.q=a.q.slice(0,5);
   start(saved,'w14',next=>{
@@ -131,6 +147,19 @@ start({},'w14',read=>{
     assert.equal(next('SS().q[0].id'),a.q[0].id);
     assert.ok(next('SS().blocks.every(b=>new Set(b).size===10&&b.filter(x=>CURS.has(x)).length===5)'));
   });
+});
+start({},'w14',read=>{
+  read("goStage('mixrk');adv(SS(),'bad')");
+  const first=read("SS().q.map(x=>x.id).join()");
+  read("$('tdir').onclick()");
+  assert.equal(read("SS().stage"),'mixkr');
+  assert.equal(read("SS().mix.current.used.length"),5);
+  read("$('tdir').onclick()");
+  assert.equal(read("SS().q.map(x=>x.id).join()"),first);
+  assert.equal(read('SS().pos'),1);
+  read("for(let i=1;i<10;i++)adv(SS(),'ok')");
+  assert.equal(read('SS().ph'),'sum');
+  assert.equal(read('SS().q.length'),10);
 });
 const prior={stage:'all',dir:'rk',bn:1,bi:0,pos:1,ph:'q',res:{'a1-145':'ok'},cur:{st:'shown',v:'έχω'},
   blocks:[['a1-145','a1-096','a1-146']],q:['a1-145','a1-096','a1-146'].map(id=>({id}))};
@@ -196,6 +225,7 @@ start({les:{g:'g14',stage:'end',by:{},started:true}},'g14',read=>{
   read("translateCard(LS(),'bad');translateCard(LS(),'ok')");
   assert.equal(read("LS().card.marks.length"),1);
   const oldBlock=JSON.parse(read('JSON.stringify(ST)'));
+  delete oldBlock.les.by.mixkr.mix;
   oldBlock.les.by.mixkr.bl[0].length=5;
   start(oldBlock,'g15',next=>{
     assert.equal(next('LS().bl[0].filter(x=>x.t===CURG.id).length'),5);

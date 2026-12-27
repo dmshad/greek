@@ -20,16 +20,26 @@ for(const CURG of GTOP){
   assert.equal(mixed.map(st=>st.id).join(),CURG.n<3?'':CURG.n<7?'mixrk':'mixrk,mixkr');
   for(const st of mixed){
     const session=api.lesS(st.id);
-    const ids=new Set();
-    for(let i=0;i<7;i++){
+    const previousTopics=GTOP.filter(g=>g.n<CURG.n&&(CURG.n<6||g.n>3)&&!(st.dir==='kr'&&g.nokr));
+    const pool=topics=>new Set(topics.flatMap(g=>BANK.all(g.id).map(x=>BANK.show(x.ko))));
+    const current=pool([CURG]),past=pool(previousTopics),fresh=new Set(),review=new Set();
+    let previous=[];
+    for(let i=0;i<Math.ceil(Math.max(current.size,past.size)*2/5)+2;i++){
       const block=api.bankBlock(session,i);
       assert.equal(block.length,10);
-      assert.equal(new Set(block.map(x=>x.bid)).size,10);
+      assert.equal(new Set(block.map(x=>x.ko)).size,10);
       assert.equal(block.filter(x=>x.t===CURG.id).length,5);
-      assert.ok(block.every(x=>GBY[x.t].n<=CURG.n&&(CURG.n<6||GBY[x.t].n>3)));
-      if(i<6)block.forEach(x=>ids.add(x.bid));
+      assert.ok(block.every(x=>!previous.includes(x.ko)),CURG.id+' '+i+' '+block.filter(x=>previous.includes(x.ko)).map(x=>x.bid));
+      for(const x of block){
+        const own=x.t===CURG.id,available=own?current:past,used=own?fresh:review;
+        assert.ok(available.has(x.ko));
+        if(used.size===available.size)used.clear();
+        assert.ok(!used.has(x.ko),CURG.id+' '+st.id+' '+i+' '+x.ko);
+        used.add(x.ko);
+      }
+      previous=block.map(x=>x.ko);
+      session.mix=JSON.parse(JSON.stringify(session.mix));
     }
-    assert.equal(ids.size,60);
   }
   for(const st of api.LSTG.filter(s=>s.kind==='all')){
     const session=api.lesS(st.id);
@@ -39,6 +49,16 @@ for(const CURG of GTOP){
       assert.ok(block.every(x=>x.t===CURG.id));
     }
   }
+}
+// With differently sized pools the midpoint between topics must still be 0.5.
+// Draw five times from the same topic while both topics have unused tasks.
+for(const [r,expected] of [[0.49,'a'],[0.51,'b']]){
+  const math=Object.create(Math);
+  math.random=()=>r;
+  const bank=vm.runInNewContext(source+'\n;BANK',{Math:math});
+  const ids=(prefix,n)=>Array.from({length:n},(_,i)=>prefix+i);
+  const result=bank.mixedIds(ids('c',20),[ids('a',100),ids('b',10)],{});
+  assert.equal(result.filter(x=>x.startsWith(expected)).length,5);
 }
 const hint = vm.runInNewContext(core.match(/function hintRK.*$/m)[0]+';hintRK',{RUC:{}});
 for(const [ko,ru] of [['τι κάνεις;','Что ты делаешь?'],['τι κάνετε;','Что вы делаете?'],['τι γίνεται;','Что происходит?']]){

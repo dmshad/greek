@@ -333,8 +333,8 @@ function record(id,r){const s=ST.stats[id]||(ST.stats[id]=[0,0,0]);s[r==='ok'?0:
 const CURB=(()=>{const c=D.meta.currentBlock;return c==null?[]:(Array.isArray(c)?c:[c]);})();
 const CURW=CURB.map(b=>W.filter(w=>w.block===b)),CURS=new Set(CURW.flat().map(w=>w.id)),REG=W.filter(w=>!CURS.has(w.id));
 const lessonNumber=COURSE.idxOf(COURSE.view||COURSE.cur)+1;
-const priorBlocks=new Set(COURSE.steps.slice(0,lessonNumber-1).flatMap(s=>(s.b||[]).map(String)));
-const mixWords=REG.filter(w=>priorBlocks.has(String(w.block)));
+const mixWords=COURSE.steps.slice(0,lessonNumber-1).filter(t=>t.k==='w')
+ .map(t=>REG.filter(w=>t.b.includes(w.block)).map(w=>w.id)).filter(a=>a.length);
 const STAGES=[...CURB.map((b,i)=>({id:'s'+i,i,label:'Раздел '+(i+1),kind:'sec',dir:'rk'})),
  ...(CURB.length?[{id:'all',label:lessonNumber>=14?'Вся тема':'Вся тема РУС→ГРЕ',kind:'all',dir:'rk'},...(lessonNumber>=14?[]:[{id:'allkr',label:'Вся тема ГРЕ→РУС',kind:'all',dir:'kr'}]),...(mixWords.length?[{id:'mixrk',label:'Смешанные РУС→ГРЕ',kind:'mix',dir:'rk'},{id:'mixkr',label:'Смешанные ГРЕ→РУС',kind:'mix',dir:'kr'}]:[])]:[])];
 const RSTG={id:'rev',label:'Повторение',kind:'rev',dir:'rk'};
@@ -364,10 +364,13 @@ function buildSeries(kind){
  if(kind==='wk')return [shuf(W.filter(WK).map(w=>w.id))];
  if(kind==='all'){const a=shuf([...CURS]);return chunk(a,Math.ceil(a.length/Math.ceil(a.length/8)));}
  if(kind==='rev')return chunk(spread(pick(REG,100,new Set())),10);
- const cur=shuf(CURS),old=spread(pick(mixWords,30,new Set()));
- return Array.from({length:6},(_,i)=>shuf([...rot(cur,i*5,5),...rot(old,i*5,5)]));}
+}
 function nextBlock(s){const st=STG[s.stage];let ids;
  if(st.kind==='sec')ids=shuf(CURW[st.i].map(w=>w.id));
+ else if(st.kind==='mix'){
+  if(!s.blocks||s.bi>=5){s.blocks=[];s.bi=-1;s.cov=null;}
+  ids=BANK.mixedIds([...CURS],mixWords,s.mix||={});s.blocks.push(ids);s.bi++;
+ }
  else{if(!s.blocks||s.bi>=s.blocks.length-1){s.blocks=buildSeries(st.kind);s.bi=-1;s.cov=null;}s.bi++;ids=s.blocks[s.bi];}
  ids=stitch(ids,s.tail||[]);s.bn++;s.q=ids.map(id=>({id}));s.pos=0;s.res={};s.rep=0;s.ph='q';s.cur={st:'ask',r:null,v:''};}
 function sessFor(id,dir){const s={stage:id,dir:dir||STG[id].dir,bn:0,blocks:null,bi:-1,tail:[],cov:null};nextBlock(s);return s;}
@@ -388,19 +391,18 @@ function initSess(){if(S.app==='wk'){if(ST.wk&&(!ST.wk.q||ST.wk.q.some(x=>!BY[x.
   else if(current&&!CURS.has(current.id))a.cur={st:'ask',r:null,v:''};
   if(a.cov)a.cov=CURS.size;
  }
- // Дополняем старые блоки, сохраняя порядок уже показанных карточек.
+ // Старые серии были выданы авансом. Сохраняем показанные блоки и ответы.
  for(const id of ['mixrk','mixkr']){
-  const a=ST.sess.by[id];if(!a||!STG[id])continue;
-  a.blocks.forEach((b,i)=>{
-   if(b.length!==5||i<a.bi||(i===a.bi&&a.ph==='sum'))return;
-   const n=b.filter(x=>CURS.has(x)).length;
-   const extra=shuf([...shuf(CURS).filter(x=>!b.includes(x)).slice(0,5-n),...pick(mixWords,n,new Set(b))]);
+  const a=ST.sess.by[id];if(!a||!STG[id]||a.mix||!a.blocks?.[a.bi])continue;
+  const b=a.blocks[a.bi],past=a.blocks.slice(0,a.bi+1).flat();
+  a.mix=BANK.history(past,b,CURS,new Set(mixWords.flat()));
+  if(b.length===5&&a.ph!=='sum'){
+   const extra=BANK.mixedIds([...CURS],mixWords,a.mix,b.filter(x=>CURS.has(x)),b.filter(x=>!CURS.has(x)));
    b.push(...extra);
-   if(i===a.bi){
-    if(a.rep){a.q=a.q.filter(x=>!x.rep);a.pos=5;a.rep=0;a.cur={st:'ask',r:null,v:''};}
-    a.q.push(...extra.map(id=>({id})));
-   }
-  });
+   if(a.rep){a.q=a.q.filter(x=>!x.rep);a.pos=5;a.rep=0;a.cur={st:'ask',r:null,v:''};}
+   a.q.push(...extra.map(id=>({id})));
+  }
+  a.blocks.length=a.bi+1;
  }
  if(ST.sess.cur==='allkr'&&!STG.allkr&&STG.mixrk)ST.sess.cur='mixrk';
  if(!STAGES.some(x=>x.id===ST.sess.cur))ST.sess.cur=STAGES[0].id;
@@ -412,9 +414,9 @@ function goStage(id){ST.sess.cur=id;if(!ST.sess.by[id])ST.sess.by[id]=sessFor(id
 function recWk(id,r){const s=ST.stats[id]||(ST.stats[id]=[0,0,0]);s[r==='ok'?0:r==='peek'?1:2]++;if(r!=='ok')ST.weak[id]={on:1,c:0};}
 function adv(s,r){const it=s.q[s.pos];if(!it.rep){s.res[it.id]=r;s.stage==='wk'?recWk(it.id,r):record(it.id,r);}
  s.pos++;
- if(s.pos>=s.q.length&&!s.rep){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.id]==='bad').map(x=>({id:x.id,rep:1})));}
+ if(s.pos>=s.q.length&&!s.rep&&STG[s.stage].kind!=='mix'){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.id]==='bad').map(x=>({id:x.id,rep:1})));}
  if(s.pos>=s.q.length){s.ph='sum';bstAdd();s.tail=s.q.slice(-2).map(x=>x.id);const st=STG[s.stage];
-  if(st.kind!=='sec'&&s.bi===s.blocks.length-1&&!s.cov){const ids=[...new Set(s.blocks.flat())];s.cov=ids.length;if(st.kind!=='wk')ST.last=ids;}}
+  if(st.kind!=='sec'&&s.bi===(st.kind==='mix'?5:s.blocks.length-1)&&!s.cov){const ids=[...new Set(s.blocks.flat())];s.cov=ids.length;if(st.kind!=='wk')ST.last=ids;}}
  else s.cur={st:'ask',r:null,v:''};
  saveST();}
 const LJ='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ',VJ='ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ',
@@ -429,7 +431,7 @@ function diffHTML(a,b){const A=syl(a),B=syl(b),fa=A.flatMap(s=>s.j.map(j=>({j}))
 const btn=(a,t,pri,on,g)=>`<button class="tb${pri?' pri':''}${on?' on'+(g?' g':''):''}" data-a="${a}">${t}</button>`;
 function sumHTML(s,st){const ids=s.q.filter(x=>!x.rep).map(x=>x.id),ok=ids.filter(id=>s.res[id]==='ok').length;
  const L=r=>ids.filter(id=>s.res[id]===r).map(id=>`<div class="sw"><span class="swk" data-say="${esc(BY[id].ko)}">${esc(BY[id].ko)}</span> <span class="mut">${esc(BY[id].ru)}</span></div>`).join('');
- const bd=L('bad'),pk=L('peek'),end=st.kind!=='sec'&&s.bi===s.blocks.length-1;
+ const bd=L('bad'),pk=L('peek'),end=st.kind!=='sec'&&s.bi===(st.kind==='mix'?5:s.blocks.length-1);
  let h=`<div class="trn"><div class="tmeta">${st.kind==='wk'?'Тренировка «плохо помню» завершена':`Блок ${s.bn} завершён`}</div><div class="tp">${ok} из ${ids.length}</div>`+
   (bd?`<div class="sh2">Ошибки</div>${bd}`:'')+(pk?`<div class="sh2">Подсмотрел / не уверен</div>${pk}`:'');
  if(end&&st.kind==='wk')h+=`<p class="tcov">Все слова списка пройдены. Ответы в этой тренировке не убирают слова из «плохо помню»; ошибка сбрасывает счёт верных ответов.</p><div class="tbtns">${btn('ns','Ещё раз',1)}${btn('wl','К списку')}</div>`;
@@ -516,7 +518,7 @@ ${tw.map(f).join('\n')||'—'}
  <textarea id="wsum" readonly rows="12">${esc(t)}</textarea>${courseNextHTML()}<div class="tbtns"><button class="tb" data-wc="1">Скопировать</button></div></div>`;hh();}
 $('list').addEventListener('click',e=>{const b=e.target.closest('#tsum [data-wc]');if(!b)return;const t=$('wsum');t.select();
  try{navigator.clipboard.writeText(t.value).then(()=>{b.textContent='Скопировано';},()=>{b.textContent='Выдели и скопируй вручную';});}catch(x){b.textContent='Выдели и скопируй вручную';}});
-$('tdir').onclick=()=>{if(!TREADY)return;if(S.app==='rev'&&(S.rtab==='n'||S.rtab==='c'))return xDir();if(S.app==='rev'&&S.rtab==='g')return grDir();if(S.app==='rev'){ST.rd=ST.rd==='rk'?'kr':ST.rd==='kr'?'au':'rk';saveST();$('list').innerHTML='';scrollTo(0,0);return render();}if(S.app==='wk'&&!W.some(WK))return;const s=SS(),n=sessFor(s.stage,s.dir==='rk'?'kr':'rk');if(S.app==='wk')ST.wk=n;else if(S.app==='rev')ST.rsess=n;else ST.sess.by[s.stage]=n;saveST();updT(true);};
+$('tdir').onclick=()=>{if(!TREADY)return;if(S.app==='rev'&&(S.rtab==='n'||S.rtab==='c'))return xDir();if(S.app==='rev'&&S.rtab==='g')return grDir();if(S.app==='rev'){ST.rd=ST.rd==='rk'?'kr':ST.rd==='kr'?'au':'rk';saveST();$('list').innerHTML='';scrollTo(0,0);return render();}if(S.app==='wk'&&!W.some(WK))return;const s=SS();if(STG[s.stage].kind==='mix')return goStage(s.stage==='mixrk'?'mixkr':'mixrk');const n=sessFor(s.stage,s.dir==='rk'?'kr':'rk');if(S.app==='wk')ST.wk=n;else if(S.app==='rev')ST.rsess=n;else ST.sess.by[s.stage]=n;saveST();updT(true);};
 function openList(){const s=SS(),st=STG[s.stage],L=st.kind==='sec'?CURW[st.i]:CURW.flat();
  if(st.kind==='sec'&&S.app!=='rev'){s.seen=0;saveST();scrollTo(0,0);return updT();}
  showSheet(`<div class="top"><div class="gtitle">${st.kind==='sec'?esc(st.label):'Слова темы'}</div><button class="x" id="cx" aria-label="Закрыть">×</button></div>`+
@@ -658,7 +660,7 @@ function newSeries(){const o=GS()||{},d=ST.grd;
 /* --- Урок: этапы и сессии --- */
 const PARTS=CURG&&CURG.parts?CURG.parts:[];
 const mixTopics=dir=>GTOP.filter(g=>CURG&&g.n<CURG.n&&(CURG.n<6||g.n>3)&&
- !(dir==='kr'&&g.nokr)&&(!OFF||BANK.has(g.id)));
+ !(dir==='kr'&&g.nokr)&&BANK.has(g.id));
 const LSTG=[...PARTS.map((p,k)=>({id:p.id,kind:'part',label:'Часть '+(k+1),size:5,dir:'rk',extra:1,p})),
  {id:'all',kind:'all',label:CURG&&CURG.n>=14?'Вся тема':'Вся тема РУС→ГРЕ',size:8,dir:'rk',extra:1},
  ...(CURG&&(CURG.nokr||CURG.n>=14)?[]:[{id:'allkr',kind:'all',label:'Вся тема ГРЕ→РУС',size:5,dir:'kr',extra:1}]),
@@ -677,13 +679,15 @@ function LES(){if(!CURG||!PARTS.length)return null;if(!ST.les||ST.les.g!==CURG.i
  if(!LBY[ST.les.stage]){ST.les.stage=PARTS[0].id;ST.les.view='th';}return ST.les;}
 function lesS(id){const L=LES(),st=LBY[id];if(!L||!st||st.kind==='end')return null;
  const saved=L.by[id];
- if(saved&&st.kind==='mix'){
-  for(const [i,b] of Object.entries(saved.bl)){
-   if(b.length!==5||saved.res[i])continue;
-   const n=b.filter(x=>x.t===CURG.id).length,used=new Set(saved.used||[]);
-   b.push(...BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),used,5-n,n,b));
-   saved.used=[...used];
+ if(saved&&st.kind==='mix'&&!saved.mix){
+  const b=saved.bl[saved.bi]||[],past=new Set(saved.used||[]);
+  for(const [i,block] of Object.entries(saved.bl)){
+   if(+i<=saved.bi)continue;
+   for(const x of block)past.delete(x.bid);
+   delete saved.bl[i];delete saved.ans[i];
   }
+  saved.mix=BANK.history([...past],b.map(x=>x.bid),new Set(BANK.all(CURG.id).map(x=>x.id)));
+  if(b.length===5&&!saved.res[saved.bi])b.push(...BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),saved.mix,b));
  }
  return L.by[id]||(L.by[id]={id:'L'+id+'-'+Date.now(),kind:'les',stage:id,dir:st.dir,bi:0,bl:{},ans:{},res:{}});}
 const LS=()=>{const L=LES();return L?lesS(L.stage):null;};
@@ -712,7 +716,7 @@ function exReq(s,i){if(s.kind==='rev'){const p=s.plan[i],wk=(p.wk||[]).map(id=>(
  return lesGen(s,i);}
 function genBlock(s,i){if(!s||s.bl[i]||i>=exMax(s)||(i<s.bi&&s.res&&s.res[i]))return Promise.resolve();
  if(s.kind==='les'){const st=lesStatic(s,i);if(st){s.bl[i]=st;s.ans[i]=s.ans[i]||[];saveST();return Promise.resolve();}}
- if(OFF){const key=s.id+'|'+i,r=bankBlock(s,i);if(r&&r.length){delete GR.err[key];s.bl[i]=r;s.ans[i]=s.ans[i]||[];saveST();}
+ if(OFF||LBY[s.stage]?.kind==='mix'){const key=s.id+'|'+i,r=bankBlock(s,i);if(r&&r.length){delete GR.err[key];s.bl[i]=r;s.ans[i]=s.ans[i]||[];saveST();}
   else GR.err[key]=s.kind==='rev'?'В банке нет заданий для тем этого блока. Начни новую серию — в неё войдут только темы из банка.':'В банке нет заданий для этого этапа.';
   if(EXA()===s)setTimeout(exUpd);return Promise.resolve();}
  const key=s.id+'|'+i;if(GR.gen[key])return GR.gen[key].p;const sid=s.id;delete GR.err[key];
@@ -728,7 +732,7 @@ function bankBlock(s,i){const u=new Set(s.used||[]);let r=null;
  else{const st=LBY[s.stage];if(!st||!CURG)return null;
   if(st.kind==='part')r=BANK.part(CURG.id,st.p.id,i);
   else if(st.kind==='all')r=BANK.whole(CURG.id,u,st.size);
-  else if(st.kind==='mix')r=BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),u);}
+  else if(st.kind==='mix')return BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),s.mix||={});}
  s.used=[...u];return r;}
 function offChk(s,i){exSave();const a=s.ans[i]||[];
  s.res[i]=s.bl[i].map((x,k)=>{const u=(a[k]||'').trim();
@@ -812,7 +816,7 @@ function blockHTML(s,title,foot){if(s.kind==='les'&&!s.bl[s.bi]){const x=lesStat
   return ge&&!g?`<div class="tres bad">${esc(ge)}</div><div class="tbtns">${OFF&&s.kind==='rev'?btn('gnewser','Новая серия',1):btn('ggen','Повторить',1)}</div>`
    :`<div class="tmeta">${title}</div><p class="gp">Составляю фразы… ${g?tk(g.t0):''}</p>`;}
  const nk=s.id+'|'+(i+1);
- if(i+1<exMax(s)&&!s.bl[i+1]&&!GR.gen[nk]&&!GR.pf[nk]){GR.pf[nk]=1;setTimeout(()=>genBlock(s,i+1));}
+ if(LBY[s.stage]?.kind!=='mix'&&i+1<exMax(s)&&!s.bl[i+1]&&!GR.gen[nk]&&!GR.pf[nk]){GR.pf[nk]=1;setTimeout(()=>genBlock(s,i+1));}
  const a=s.ans[i]||[];let h='';
  if(s.dir==='au')return auBlockHTML(s,it,rs,a,title,foot,gc,ce);
  if(!rs&&s.dir==='kr')return translateHTML(s,it,title);
@@ -922,7 +926,7 @@ function lesHTML(){const L=LES();$('tdir').hidden=true;
  return top+blockHTML(s,(st.kind==='part'?st.label+' · ':st.label+' · ')+'блок '+(s.bi+1),f);}
 function lesGo(id,view){const L=LES();exSave();L.stage=id;L.view=view||(LBY[id].kind==='part'?'th':'ex');lesS(id);saveST();scrollTo(0,0);exUpd();}
 function lesPump(){const L=LES();if(!L||!L.started||GR.qrun)return;
- for(const st of LSTG){if(st.kind==='end')continue;const s=lesS(st.id);let ns=0;while(lesStatic(s,ns))ns++;
+ for(const st of LSTG){if(st.kind==='end'||st.kind==='mix')continue;const s=lesS(st.id);let ns=0;while(lesStatic(s,ns))ns++;
   const tgt=ns+st.extra;for(let i=0;i<tgt;i++){if(s.bl[i]||(i<s.bi&&s.res&&s.res[i]))continue;if(i<ns){genBlock(s,i);continue;}
    const key=s.id+'|'+i;if(GR.gen[key]||GR.qf[key])continue;
    GR.qrun=true;genBlock(s,i).catch(()=>{GR.qf[key]=1;}).finally(()=>{GR.qrun=false;setTimeout(lesPump,300);});return;}}}
@@ -1052,10 +1056,9 @@ function auForm(w,kind){const f=w.forms;if(!f)return w.ko;const v=Object.values(
  if(!v.length)return w.ko;return kind==='sec'?(f.pres||v[0]):kind==='all'?(f.past||v[0]):one(v);}
 function auItem(id,kind){const w=BY[id],f=auForm(w,kind),all=W.filter(x=>x.ko===w.ko);
  return {au:true,say:f,a:[f],m:'ko',sk:w.ko,st:'au',ph:'запиши по-гречески',info:(f!==w.ko?`<div class="tr2">${esc(w.ko)} — словарная форма</div>`:'')+`<div class="tr2">[${esc(w.tr)}]</div>`+all.map(x=>`<div class="tru">${esc(x.ru)}</div>`).join('')};}
-function auSeries(t,st){if(st.kind==='sec')return [shuf(t.secs[st.i])];if(st.kind==='all')return chunk(shuf(t.ws),10);
- const A=ST.au,bad=id=>((A.st[BY[id].ko]||[0,0])[1]||0)>0,other=A.done.filter(d=>d!==t.id).map(auTh).filter(Boolean).flatMap(x=>x.ws).filter(id=>BY[id]);
- const own=[...t.ws.filter(bad),...shuf(t.ws.filter(id=>!bad(id)))],oth=[...shuf(other.filter(bad)),...shuf(other.filter(id=>!bad(id)))].slice(0,own.length);
- const a=shuf(own);return Array.from({length:Math.ceil(a.length/5)},(_,i)=>shuf([...rot(a,i*5,5),...rot(oth,i*5,5)]));}
+function auSeries(t,st,state={}){if(st.kind==='sec')return [shuf(t.secs[st.i])];if(st.kind==='all')return chunk(shuf(t.ws),10);
+ const prior=ST.au.done.filter(d=>d!==t.id).map(auTh).filter(Boolean).map(x=>x.ws);
+ return Array.from({length:Math.ceil(t.ws.length/5)},()=>BANK.mixedIds(t.ws,prior,state));}
 /* --- сессии --- */
 function xKey(){if(S.rtab==='n')return ST.nd;if(S.rtab==='c')return ST.cd;const A=ST.au;return A.cur?'a|'+A.cur+'|'+(A.by[A.cur]||{}).stage:null;}
 function xSess(){XS();if(S.rtab==='n'||S.rtab==='c'){const k=xKey();if(!ST.drs[k])ST.drs[k]=xLoad({k,bn:0});return ST.drs[k];}
@@ -1063,11 +1066,11 @@ function xSess(){XS();if(S.rtab==='n'||S.rtab==='c'){const k=xKey();if(!ST.drs[k
  if(b.stage==='sum')return {sum:1};if(!b.s[b.stage])b.s[b.stage]=xLoad({k:xKey(),bn:0,blocks:null,bi:-1});return b.s[b.stage];}
 function xLoad(s){let it;const k=s.k;
  if(k[0]==='n')it=numBlock(k);else if(k[0]==='c')it=cjBlock(k);
- else{const [,tid,sid]=k.split('|'),t=auTh(tid),st=auStages(t).find(x=>x.id===sid);if(!s.blocks||s.bi>=s.blocks.length-1){s.blocks=auSeries(t,st);s.bi=-1;}s.bi++;it=s.blocks[s.bi].map(id=>auItem(id,st.kind));s.end=s.bi===s.blocks.length-1;s.kind=st.kind;}
+ else{const [,tid,sid]=k.split('|'),t=auTh(tid),st=auStages(t).find(x=>x.id===sid);if(!s.blocks||s.bi>=s.blocks.length-1){s.blocks=auSeries(t,st,s.mix||={});s.bi=-1;}s.bi++;it=s.blocks[s.bi].map(id=>auItem(id,st.kind));s.end=s.bi===s.blocks.length-1;s.kind=st.kind;}
  s.bn=(s.bn||0)+1;s.q=it.map((x,i)=>Object.assign({i},x));s.pos=0;s.res={};s.rep=0;s.ph='q';s.cur={st:'ask',v:''};return s;}
 function xRec(it,r){if(it.rep)return;const T=it.st==='au'?ST.au.st:ST[it.st];const x=T[it.sk]||(T[it.sk]=[0,0]);x[r==='ok'?0:1]++;}
 function xAdv(s){const it=s.q[s.pos];if(!it.rep){s.res[it.i]=s.cur.r;xRec(it,s.cur.r);}s.pos++;
- if(s.pos>=s.q.length&&!s.rep){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.i]==='bad').map(x=>Object.assign({},x,{rep:1})));}
+ if(s.pos>=s.q.length&&!s.rep&&s.kind!=='mix'){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.i]==='bad').map(x=>Object.assign({},x,{rep:1})));}
  if(s.pos>=s.q.length){s.ph='sum';bstAdd();}else s.cur={st:'ask',v:''};saveST();}
 const dn=s=>String(s||'').normalize('NFC').replace(/[.,!?~'’"“”…·:;()]/g,'').replace(/\s+/g,' ').trim();
 function xCheck(){const s=xSess(),it=s&&s.q&&s.q[s.pos],c=s&&s.cur,ta=$('xa');if(!it||c.st!=='ask')return;const v=ta.value;

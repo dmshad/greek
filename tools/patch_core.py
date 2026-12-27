@@ -109,8 +109,8 @@ const COURSE=(()=>{""",1),
  ("x.hidden=S.app!=='rev'&&(x.dataset.v==='n'||x.dataset.v==='c')","x.hidden=(S.app!=='rev'||LANG.noX)&&(x.dataset.v==='n'||x.dataset.v==='c')",1),
  # При повторном открытии темы исключаем слова из более поздних шагов.
  ("const STAGES=", """const lessonNumber=COURSE.idxOf(COURSE.view||COURSE.cur)+1;
-const priorBlocks=new Set(COURSE.steps.slice(0,lessonNumber-1).flatMap(s=>(s.b||[]).map(String)));
-const mixWords=REG.filter(w=>priorBlocks.has(String(w.block)));
+const mixWords=COURSE.steps.slice(0,lessonNumber-1).filter(t=>t.k==='w')
+ .map(t=>REG.filter(w=>t.b.includes(w.block)).map(w=>w.id)).filter(a=>a.length);
 const STAGES=""",1),
  ("...(CURB.length?[{id:'all',label:'Вся тема',kind:'all',dir:'rk'},{id:'mixrk',label:'Смешанные РУС→ГРЕ',kind:'mix',dir:'rk'},{id:'mixkr',label:'Смешанные ГРЕ→РУС',kind:'mix',dir:'kr'}]:[])",
   "...(CURB.length?[{id:'all',label:lessonNumber>=14?'Вся тема':'Вся тема РУС→ГРЕ',kind:'all',dir:'rk'},...(lessonNumber>=14?[]:[{id:'allkr',label:'Вся тема ГРЕ→РУС',kind:'all',dir:'kr'}]),...(mixWords.length?[{id:'mixrk',label:'Смешанные РУС→ГРЕ',kind:'mix',dir:'rk'},{id:'mixkr',label:'Смешанные ГРЕ→РУС',kind:'mix',dir:'kr'}]:[])]:[])",1),
@@ -129,19 +129,18 @@ const STAGES=""",1),
   else if(current&&!CURS.has(current.id))a.cur={st:'ask',r:null,v:''};
   if(a.cov)a.cov=CURS.size;
  }
- // Дополняем старые блоки, сохраняя порядок уже показанных карточек.
+ // Старые серии были выданы авансом. Сохраняем показанные блоки и ответы.
  for(const id of ['mixrk','mixkr']){
-  const a=ST.sess.by[id];if(!a||!STG[id])continue;
-  a.blocks.forEach((b,i)=>{
-   if(b.length!==5||i<a.bi||(i===a.bi&&a.ph==='sum'))return;
-   const n=b.filter(x=>CURS.has(x)).length;
-   const extra=shuf([...shuf(CURS).filter(x=>!b.includes(x)).slice(0,5-n),...pick(mixWords,n,new Set(b))]);
+  const a=ST.sess.by[id];if(!a||!STG[id]||a.mix||!a.blocks?.[a.bi])continue;
+  const b=a.blocks[a.bi],past=a.blocks.slice(0,a.bi+1).flat();
+  a.mix=BANK.history(past,b,CURS,new Set(mixWords.flat()));
+  if(b.length===5&&a.ph!=='sum'){
+   const extra=BANK.mixedIds([...CURS],mixWords,a.mix,b.filter(x=>CURS.has(x)),b.filter(x=>!CURS.has(x)));
    b.push(...extra);
-   if(i===a.bi){
-    if(a.rep){a.q=a.q.filter(x=>!x.rep);a.pos=5;a.rep=0;a.cur={st:'ask',r:null,v:''};}
-    a.q.push(...extra.map(id=>({id})));
-   }
-  });
+   if(a.rep){a.q=a.q.filter(x=>!x.rep);a.pos=5;a.rep=0;a.cur={st:'ask',r:null,v:''};}
+   a.q.push(...extra.map(id=>({id})));
+  }
+  a.blocks.length=a.bi+1;
  }
  if(ST.sess.cur==='allkr'&&!STG.allkr&&STG.mixrk)ST.sess.cur='mixrk';
  if(!STAGES.some(x=>x.id===ST.sess.cur))ST.sess.cur=STAGES[0].id;""",1),
@@ -150,25 +149,47 @@ const STAGES=""",1),
  (r"""Плохо помню — остальной словарь (${rw.length}):
 ${rw.map(f).join('\n')||'—'}""","",1),
  # В каждом смешанном блоке пять текущих и пять прошлых заданий.
- ("const ob=chunk(shuf(own),5),xb=chunk(oth,5);return ob.map((b,i)=>shuf([...b,...(xb[i]||[])]));",
-  "const a=shuf(own);return Array.from({length:Math.ceil(a.length/5)},(_,i)=>shuf([...rot(a,i*5,5),...rot(oth,i*5,5)]));",1),
+ ("const s=SS(),n=sessFor(s.stage,", "const s=SS();if(STG[s.stage].kind==='mix')return goStage(s.stage==='mixrk'?'mixkr':'mixrk');const n=sessFor(s.stage,",1),
+ ("if(s.pos>=s.q.length&&!s.rep){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.id]",
+  "if(s.pos>=s.q.length&&!s.rep&&STG[s.stage].kind!=='mix'){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.id]",1),
+ ("if(s.pos>=s.q.length&&!s.rep){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.i]",
+  "if(s.pos>=s.q.length&&!s.rep&&s.kind!=='mix'){s.rep=1;s.q.push(...s.q.filter(x=>!x.rep&&s.res[x.i]",1),
+ (" else{if(!s.blocks||s.bi>=s.blocks.length-1){s.blocks=buildSeries(st.kind);",
+  """ else if(st.kind==='mix'){
+  if(!s.blocks||s.bi>=5){s.blocks=[];s.bi=-1;s.cov=null;}
+  ids=BANK.mixedIds([...CURS],mixWords,s.mix||={});s.blocks.push(ids);s.bi++;
+ }
+ else{if(!s.blocks||s.bi>=s.blocks.length-1){s.blocks=buildSeries(st.kind);""",1),
+ ("st.kind!=='sec'&&s.bi===s.blocks.length-1","st.kind!=='sec'&&s.bi===(st.kind==='mix'?5:s.blocks.length-1)",2),
+ (" const A=ST.au,bad=id=>((A.st[BY[id].ko]||[0,0])[1]||0)>0,other=A.done.filter(d=>d!==t.id).map(auTh).filter(Boolean).flatMap(x=>x.ws).filter(id=>BY[id]);",
+  " const prior=ST.au.done.filter(d=>d!==t.id).map(auTh).filter(Boolean).map(x=>x.ws);",1),
+ (""" const own=[...t.ws.filter(bad),...shuf(t.ws.filter(id=>!bad(id)))],oth=[...shuf(other.filter(bad)),...shuf(other.filter(id=>!bad(id)))].slice(0,own.length);
+ const ob=chunk(shuf(own),5),xb=chunk(oth,5);return ob.map((b,i)=>shuf([...b,...(xb[i]||[])]));}""",
+  " return Array.from({length:Math.ceil(t.ws.length/5)},()=>BANK.mixedIds(t.ws,prior,state));}",1),
+ ("function auSeries(t,st){","function auSeries(t,st,state={}){",1),
+ ("s.blocks=auSeries(t,st);","s.blocks=auSeries(t,st,s.mix||={});",1),
  ("const PARTS=CURG&&CURG.parts?CURG.parts:[];", """const PARTS=CURG&&CURG.parts?CURG.parts:[];
 const mixTopics=dir=>GTOP.filter(g=>CURG&&g.n<CURG.n&&(CURG.n<6||g.n>3)&&
- !(dir==='kr'&&g.nokr)&&(!OFF||BANK.has(g.id)));""",1),
+ !(dir==='kr'&&g.nokr)&&BANK.has(g.id));""",1),
  (""" {id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:10,dir:'rk',extra:2},
  {id:'mixkr',kind:'mix',label:'Смешанные ГРЕ→РУС',size:10,dir:'kr',extra:2},""", """ ...(CURG&&(CURG.nokr||CURG.n>=14)?[]:[{id:'allkr',kind:'all',label:'Вся тема ГРЕ→РУС',size:5,dir:'kr',extra:1}]),
  ...(mixTopics('rk').length?[{id:'mixrk',kind:'mix',label:'Смешанные РУС→ГРЕ',size:10,dir:'rk',extra:2}]:[]),
  ...(CURG&&!CURG.nokr&&mixTopics('kr').length?[{id:'mixkr',kind:'mix',label:'Смешанные ГРЕ→РУС',size:10,dir:'kr',extra:2}]:[]),""",1),
  (" return L.by[id]||(L.by[id]=", """ const saved=L.by[id];
- if(saved&&st.kind==='mix'){
-  for(const [i,b] of Object.entries(saved.bl)){
-   if(b.length!==5||saved.res[i])continue;
-   const n=b.filter(x=>x.t===CURG.id).length,used=new Set(saved.used||[]);
-   b.push(...BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),used,5-n,n,b));
-   saved.used=[...used];
+ if(saved&&st.kind==='mix'&&!saved.mix){
+  const b=saved.bl[saved.bi]||[],past=new Set(saved.used||[]);
+  for(const [i,block] of Object.entries(saved.bl)){
+   if(+i<=saved.bi)continue;
+   for(const x of block)past.delete(x.bid);
+   delete saved.bl[i];delete saved.ans[i];
   }
+  saved.mix=BANK.history([...past],b.map(x=>x.bid),new Set(BANK.all(CURG.id).map(x=>x.id)));
+  if(b.length===5&&!saved.res[saved.bi])b.push(...BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),saved.mix,b));
  }
  return L.by[id]||(L.by[id]=""",1),
+ ("if(i+1<exMax(s)&&!s.bl[i+1]", "if(LBY[s.stage]?.kind!=='mix'&&i+1<exMax(s)&&!s.bl[i+1]",1),
+ ("if(st.kind==='end')continue;const s=lesS(st.id);let ns=0;", "if(st.kind==='end'||st.kind==='mix')continue;const s=lesS(st.id);let ns=0;",1),
+ ("if(OFF){const key=s.id+'|'+i,r=bankBlock(s,i);","if(OFF||LBY[s.stage]?.kind==='mix'){const key=s.id+'|'+i,r=bankBlock(s,i);",1),
  ("GTOP.filter(g=>g.n<CURG.n&&gMod(g).length)", "mixTopics(st.dir).filter(g=>gMod(g).length)",1),
  ("sl=[...rot(own,i*5,5),...shuf(old).slice(0,5).map", "sl=[...rot(own,i*5,5),...rot(shuf(old),0,5).map",1),
  ("allowed:GTOP.filter(g=>g.n<CURG.n).map","allowed:(st.kind==='mix'?mixTopics(st.dir):GTOP.filter(g=>g.n<CURG.n)).map",1),
@@ -186,7 +207,7 @@ const mixTopics=dir=>GTOP.filter(g=>CURG&&g.n<CURG.n&&(CURG.n<6||g.n>3)&&
  # скрытие будущего: блоки слов есть и у грамматических шагов (слова, которые вводит тема)
  ("const hidB=new Set(after.filter(s=>s.k==='w').flatMap(s=>(s.b||[]).map(String)));","const hidB=new Set(after.flatMap(s=>(s.b||[]).map(String)));",1),
  ("else if(st.kind==='mix')r=BANK.mix(CURG.id,GTOP.filter(g=>g.n<CURG.n).map(g=>g.id),u);}",
-  "else if(st.kind==='mix')r=BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),u);}",1),
+  "else if(st.kind==='mix')return BANK.mix(CURG.id,mixTopics(st.dir).map(g=>g.id),s.mix||={});}",1),
  # заголовок блока из заданий разных тем — общий
  ("((GBY[it[0].t]||{}).task_rk||'переведи на греческий'):((GBY[it[0].t]||{}).task_kr||'переведи на русский')",
   "(new Set(it.map(x=>x.t)).size>1?'выполни задания':((GBY[it[0].t]||{}).task_rk||'переведи на греческий')):(new Set(it.map(x=>x.t)).size>1?'переведи на русский':((GBY[it[0].t]||{}).task_kr||'переведи на русский'))",1),
@@ -297,9 +318,7 @@ def run():
     sh=open(K+'/src/shell.html',encoding='utf-8').read()
     # В каждой половине серии исчерпываем набор слов до повторов.
     app=app[:app.index('function dobor(n)')]+app[app.index('function chunk(a,k)'):]
-    app=app[:app.index(' const cur=[...CURS],A=')]+""" const cur=shuf(CURS),old=spread(pick(mixWords,30,new Set()));
- return Array.from({length:6},(_,i)=>shuf([...rot(cur,i*5,5),...rot(old,i*5,5)]));}
-"""+app[app.index('function nextBlock(s)'):]
+    app=app[:app.index(' const cur=[...CURS],A=')]+"}\n"+app[app.index('function nextBlock(s)'):]
     app=patch(app,APP,'app.js'); sh=patch(sh,SHELL,'shell.html')
     open('src/core/app.js','w',encoding='utf-8').write(app)
     open('src/shell.html','w',encoding='utf-8').write(sh)

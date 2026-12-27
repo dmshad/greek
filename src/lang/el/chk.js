@@ -150,21 +150,61 @@ const BANK=(()=>{
  function whole(g,used,n=8,taken){const a=all(g);if(!a.length)return null;taken=taken||new Set();let f=a.filter(x=>!used.has(x.id));if(f.length<n){used.clear();f=a;}
   let r=pick(sh(f),n,null,taken);if(r.length<n)r=r.concat(pick(sh(a),n-r.length,new Set(r.map(x=>x.id)),taken));
   r.forEach(x=>used.add(x.id));return r.map(x=>item(x,g));}
- // смешанные: nc из текущей + no из прошлых тем
- function mix(g,prev,used,nc=5,no=5,existing=[]){const taken=new Set(existing.map(key)),cur=whole(g,used,nc,taken)||[];const old=prev.filter(has);
-  // Когда доступна всего одна прошлая тема, её задания могут закончиться раньше текущих.
-  const o=[];
-  for(const repeat of [false,true]){
-   if(o.length>=no)break;
-   if(repeat)for(const t of old)for(const x of all(t))used.delete(x.id);
-   const topics=old.slice();
-   while(o.length<no&&topics.length){
-    const i=Math.random()*topics.length|0,t=topics[i],x=pick(sh(all(t)),1,used,taken)[0];
-    if(!x){topics.splice(i,1);continue;}
-    used.add(x.id);o.push(item(x,t));
+ // Один случайный выбор темы и задания на каждое место. История хранится
+ // в прогрессе урока и не зависит от того, сколько блоков составляет серия.
+ function history(past,last,own,previous){
+  const half=current=>{
+   const match=id=>own.has(id)===current;
+   const used=new Set(),pool=current?own:previous;
+   for(const id of past.filter(match)){
+    if(pool&&!pool.has(id))continue;
+    if(pool&&used.size===pool.size)used.clear();
+    used.add(id);
    }
+   return {used:[...used],last:last.filter(match)};
+  };
+  return {current:half(true),old:half(false)};
+ }
+ function draw(groups,state,n,existing){
+  const used=new Set([...(state.used||[]),...existing]),last=new Set(state.last||[]),block=new Set(existing);
+  const out=[],choose=a=>a[Math.floor(Math.random()*a.length)];
+  let pools=groups.map(a=>a.filter(id=>!used.has(id)&&!last.has(id))).filter(a=>a.length);
+  for(let i=0;i<n;i++){
+   if(!pools.length){
+    used.clear();
+    // Граница цикла может попасть внутрь блока.
+    pools=groups.map(a=>a.filter(id=>!block.has(id)&&!last.has(id))).filter(a=>a.length);
+    if(pools.flat().length<n-i)pools=groups.map(a=>a.filter(id=>!block.has(id))).filter(a=>a.length);
+   }
+   const pool=choose(pools),id=choose(pool);
+   used.add(id);block.add(id);out.push(id);
+   pool.splice(pool.indexOf(id),1);
+   if(!pool.length)pools.splice(pools.indexOf(pool),1);
   }
-  return sh([...cur,...o]);}
+  state.used=[...used];state.last=[...block];
+  return out;
+ }
+ function mixedIds(current,previous,state,own=[],old=[]){
+  const a=draw([current],state.current||={},5-own.length,own);
+  const b=draw(previous,state.old||={},5-old.length,old);
+  // Перемешиваем позиции двух половин, сохраняя порядок внутри каждого цикла.
+  return sh([...a.map(()=>true),...b.map(()=>false)]).map(isNew=>isNew?a.shift():b.shift());
+ }
+ function mix(g,prev,state,existing=[]){
+  const byId=new Map(),seen=new Set();
+  function ids(t){
+   const result=[];
+   for(const x of all(t)){
+    const k=key(x);
+    if(seen.has(k))continue;
+    seen.add(k);byId.set(x.id,[x,t]);result.push(x.id);
+   }
+   return result;
+  }
+  const own=ids(g),old=prev.map(ids);
+  return mixedIds(own,old,state,existing.filter(x=>x.t===g).map(x=>x.bid),
+   existing.filter(x=>x.t!==g).map(x=>x.bid)).map(id=>item(...byId.get(id)));
+ }
  // повторение: слоты {t,u} → фраза той модели, иначе любая фраза темы
  function rev(slots,used){const taken=new Set();return slots.map(sl=>{const a=all(sl.t);if(!a.length)return null;
    const ok=x=>!taken.has(key(x));
@@ -172,5 +212,5 @@ const BANK=(()=>{
    const x=f[Math.random()*f.length|0];used.add(x.id);taken.add(key(x));return item(x,sl.t);}).filter(Boolean);}
  // сколько фраз и моделей покрыто
  function stat(){const r={};for(const g of Object.keys(POOL||{})){const a=all(g);r[g]={n:a.length,parts:Object.fromEntries(Object.entries(POOL[g]).map(([p,x])=>[p,x.length])),u:new Set(a.map(x=>x.u)).size};}return r;}
- return {build,show,item,part,whole,mix,rev,stat,has,all};
+ return {build,show,item,part,whole,mix,history,mixedIds,rev,stat,has,all};
 })();
