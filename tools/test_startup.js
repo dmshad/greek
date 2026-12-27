@@ -385,3 +385,38 @@ start({},'g17',read=>{
   assert.match(read("$('gcard').innerHTML"),/9 из 10/);
 });
 console.log('Dictation cards OK');
+
+for(const id of ['g15','g17'])start({},id,read=>{
+  const intro=read('lesHTML()');
+  assert.doesNotMatch(intro,/Автономный режим|Claude|Смешанные|Вся тема|Этапы/);
+  assert.equal((intro.match(/<li>/g)||[]).length,id==='g15'?3:2);
+  if(id==='g15'){
+    const theory=read('lesTheory(LBY.q2)');
+    assert.match(theory,/η μαμά → οι μαμάδες/);
+    assert.match(theory,/η γιαγιά → οι γιαγιάδες/);
+  }
+  assert.doesNotMatch(read('revHTML()'),/Автономный режим|Claude/);
+});
+
+// Model both document scroll and the independent iOS visual viewport pan.
+start({},'g17',read=>{
+  read(`
+    let shift=0,edge=470;
+    const events={},view={height:800,scale:1,offsetTop:0,addEventListener:(k,fn)=>events[k]=fn};
+    Object.assign(window,{visualViewport:view,scrollY:0,scrollX:0,scrollTo:(x,y)=>window.scrollY=y,addEventListener:(k,fn)=>events[k]=fn});
+    document.documentElement.style.setProperty=(k,v)=>{if(k==='--keyboard-shift')shift=parseFloat(v.split(' ')[1])||0;};
+    requestAnimationFrame=fn=>fn();globalThis.cancelAnimationFrame=()=>{};
+    const input=document.activeElement={matches:()=>true,nextElementSibling:{classList:{contains:()=>true},getBoundingClientRect:()=>({bottom:edge-window.scrollY+shift})}};
+    watchGrammarKeyboard();
+    $('list').listeners.focusin.at(-1)({target:input});
+    view.height=500;events.resize();
+  `);
+  assert.equal(read('window.scrollY'),0);
+  assert.equal(read('edge=550;events.resize();window.scrollY'),62);
+  assert.equal(read('window.scrollY=0;view.offsetTop=170;events.scroll();shift'),108);
+  assert.equal(read('events.scroll();shift'),108);
+  assert.equal(read('edge=590;events.resize();shift'),68);
+  assert.equal(read('view.offsetTop=0;window.scrollTo=()=>{};events.resize();shift'),-102);
+  assert.equal(read('events.touchmove();shift'),0);
+});
+console.log('Topic introductions, plural examples and keyboard positioning OK');

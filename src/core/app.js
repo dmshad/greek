@@ -645,7 +645,7 @@ function whyPrompt(s,i,k){const x=s.bl[i][k],r=s.res[i][k],a=((s.ans[i]||[])[k]|
 const ECODE={not_granted:'Нет разрешения на запросы к Claude. Обнови страницу и разреши запрос.',rate_limited:'Слишком много запросов подряд. Подожди минуту.',
  invalid_json:'Ответ не разобрался.',prompt_too_large:'Запрос слишком большой.',session_expired:'Сессия истекла. Обнови страницу.',
  sampling_disabled:'Запросы к Claude отключены для этого аккаунта.',not_declared:'Страница опубликована без доступа к Claude.',refused:'Claude отказался отвечать.',
- empty_completion:'Пустой ответ.',get no_sample(){return OFF?'Автономный режим: задания от Claude недоступны. Банк готовых заданий подключается позже.':'Запросы к Claude работают только при открытии страницы в Claude (приложение или claude.ai).';}};
+ empty_completion:'Пустой ответ.',get no_sample(){return OFF?'Для этого раздела пока нет готовых заданий.':'Запросы к Claude работают только при открытии страницы в Claude (приложение или claude.ai).';}};
 const emsg=e=>ECODE[e&&e.code]||('Ошибка запроса'+(e&&e.code?' ('+e.code+')':'')+'.');
 function normIt(x,t,u){return {ru:String(x.ru).trim(),ko:String(x.ko).trim(),alt:Array.isArray(x.alt)?x.alt.filter(a=>typeof a==='string'&&a.trim()):[],t:GBY[x.t]?x.t:t,u:x.u||u||'',w:Array.isArray(x.w)?x.w.map(String):[],traps:Array.isArray(x.traps)?x.traps:[],strict:!!x.strict,say:x.say||''};}
 function valid(r,sl){if(!Array.isArray(r))throw {code:'invalid_json'};const n=sl.length;
@@ -825,6 +825,59 @@ function markDiff(a,b,cl){const A=[...a],B=[...b],n=A.length,m=B.length,L=Array.
  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=DEQ(A[i],B[j])?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
  const keep=new Array(m).fill(false);let i=0,j=0;while(i<n&&j<m){if(DEQ(A[i],B[j])){keep[j]=true;i++;j++;}else if(L[i+1][j]>=L[i][j+1])i++;else j++;}
  let o='',on=false;B.forEach((c,k)=>{const L2=/[\p{L}\p{N}]/u.test(c),d=!keep[k]&&L2;if(d&&!on){o+=`<span class="${cl||'gdm'}">`;on=true;}if(!d&&on&&(L2||!c.trim()===false)){o+='</span>';on=false;}o+=esc(c);});return o+(on?'</span>':'');}
+// Сохраняем положение до открытия клавиатуры. Safari может сам поднять поле
+// к середине экрана, поэтому считаем по координатам документа, включая панель кнопок.
+function grammarScrollTop(start,bottom,height){
+ return Math.max(start,Math.ceil(bottom+12-height));
+}
+function watchGrammarKeyboard(){
+ const viewport=window.visualViewport;
+ if(!viewport)return;
+ let field,start,frame,settle,shift=0;
+ function compensate(px){
+  if(px===shift)return;
+  shift=px;
+  document.documentElement.style.setProperty('--keyboard-shift',px?'0 '+px+'px':'none');
+ }
+ function align(){
+  if(!field||field!==document.activeElement||viewport.scale!==1)return;
+  const buttons=field.nextElementSibling;
+  const edge=buttons?.classList.contains('tbtns')?buttons:field;
+  const bottom=edge.getBoundingClientRect().bottom+window.scrollY-shift;
+  const top=grammarScrollTop(start,bottom,viewport.height);
+  // У iOS видимая область может сместиться внутри страницы даже при scrollY = 0.
+  // Эту часть сдвига нельзя отменить отрицательной прокруткой.
+  const y=Math.max(0,top-viewport.offsetTop);
+  if(Math.abs(window.scrollY-y)>1)window.scrollTo(window.scrollX,y);
+  // Если документ короче экрана, сама страница может не прокручиваться.
+  compensate(viewport.offsetTop+window.scrollY-top);
+ }
+ function schedule(){
+  if(!field)return;
+  cancelAnimationFrame(frame);frame=requestAnimationFrame(align);
+  clearTimeout(settle);settle=setTimeout(align,350);
+ }
+ function stop(){
+  field=null;clearTimeout(settle);cancelAnimationFrame(frame);compensate(0);
+ }
+ const list=$('list');
+ list.addEventListener('focusin',e=>{
+  if(!e.target.matches('#gcard .gin'))return;
+  field=e.target;start=window.scrollY;schedule();
+ });
+ // Дождаться клика по кнопке, прежде чем вернуть карточку на место.
+ list.addEventListener('focusout',e=>{
+  if(e.target===field)setTimeout(()=>{if(field===e.target&&document.activeElement!==field)stop();},200);
+ });
+ list.addEventListener('input',e=>{if(e.target===field)schedule();});
+ // После ручной прокрутки оставляем выбор положения ученику.
+ window.addEventListener('touchmove',stop,{passive:true});
+ window.addEventListener('wheel',stop,{passive:true});
+ viewport.addEventListener('resize',schedule);
+ viewport.addEventListener('scroll',schedule);
+ return stop;
+}
+const resetGrammarKeyboard=watchGrammarKeyboard();
 function fitTA(){document.querySelectorAll('#gcard textarea.gin').forEach(t=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px';});}
 const tk=t0=>`<span id="gtk" data-t0="${t0}">${sec2(t0)}</span>`;
 // Первая попытка хранится отдельно от разбора ошибок, в том числе при перезагрузке.
@@ -850,7 +903,7 @@ function advanceCard(s,r){
   s.res[s.bi]=c.marks;delete s.card;bstAdd();
  }
  saveST();scrollTo(0,0);exUpd();
- const input=document.querySelector('#gcard .gin');if(input)input.focus();
+ const input=document.querySelector('#gcard .gin');if(input)input.focus({preventScroll:true});
 }
 function translateCard(s,action){
  if(!s||s.dir!=='kr'||s.res[s.bi]||!s.bl[s.bi])return;
@@ -905,13 +958,13 @@ function blockHTML(s,title,foot){if(s.kind==='les'&&!s.bl[s.bi]){const x=lesStat
  return h+'</details>'+foot;}
 function tplK(x){const t=x.bid&&x.alt&&x.alt[0]&&x.alt[0].includes('(')?x.alt[0]:x.ko;return String(t).replace(/\[([^\]|]*)(\|[^\]]*)?\]/g,'$1');}
 function exUpd(){if(!exMode()||!$('gcard'))return;clearInterval(GR.tick);GR.tick=null;
+ resetGrammarKeyboard?.();
  const h=S.app==='rev'?revHTML():lesHTML();$('gcard').innerHTML=h;fitTA();
  if($('gtk'))GR.tick=setInterval(()=>{const e=$('gtk');if(e)e.textContent=sec2(+e.dataset.t0);else{clearInterval(GR.tick);GR.tick=null;}},1000);hh();}
 function revHTML(){const s=GS();
  $('tdir').hidden=false;$('tdir').textContent=ST.grd==='kr'?'ГРЕ → РУС':ST.grd==='au'?'🔊 НА СЛУХ':'РУС → ГРЕ';if(ST.grd==='au')return auRevHTML(s);$('tcnt').textContent=s?'Блок '+(s.bi+1)+' / '+s.plan.length:'';
  if(s&&!s.plan.length)return '<p class="gp">Для этого направления пока нет пройденных тем. Переключи направление кнопкой выше.</p>';if(!s)return `<div class="tmeta">Грамматика тем 1–${GTOP.length?GTOP[GTOP.length-1].n:0} · весь словарь</div>
   <p class="gp">Серия — 10 блоков по 10 фраз. Каждая тема минимум дважды, слова — срезом по всему словарю, выражения текущей темы — в каждом блоке.</p>
-  <p class="gp mut">${OFF?'Автономный режим: фразы — из банка, проверка — без Claude. Темы в банке: '+(GTOP.filter(g=>BANK.has(g.id)).map(g=>GL(g)).join(', ')||'пока нет'):'Фразы составляет и проверяет Claude. Первый запрос попросит разрешение; расход — из твоих лимитов. Следующий блок готовится, пока ты отвечаешь.'}</p>
   <div class="tbtns">${btn('gstart','Начать серию',1)}</div>`;
  const i=s.bi,last=i>=s.plan.length-1;let f='';
  if(s.res[i]){if(last){const c=grCov(s);f+=`<p class="tcov">Серия завершена. Охват: ${c.w} слов из ${W.length}, ${c.t} тем из ${GTOP.length}.</p>`;}
@@ -982,8 +1035,7 @@ function lesHTML(){const L=LES();$('tdir').hidden=true;
  {const o=$('tst').querySelector('.on');if(o&&o.scrollIntoView)o.scrollIntoView({inline:'nearest',block:'nearest'});}
  const st=LBY[L.stage],s=lesS(L.stage),num=s&&(st.blocks?s.bi%st.blocks:s.bi)+1;$('tcnt').textContent=s&&L.view==='ex'?'Блок '+num+(st.blocks?' / '+st.blocks:''):'';
  if(!L.started)return `<div class="tmeta">${GL(CURG)}</div><div class="gtitle">${esc(CURG.title)}</div>${txt(CURG.meaning)}
-  <p class="gp">Этапы: ${PARTS.map((p,k)=>`часть ${k+1} «${esc(p.title)}»`).join(', ')} → ${LSTG.filter(s=>s.kind==='all'||s.kind==='mix').map(s=>s.label).join(' → ')} → итог.</p>
-  <p class="gp mut">${OFF?'Автономный режим: упражнения — из банка, проверка — без Claude. «Почему?» и вопросы по теории недоступны.':'«Начать тему» ставит в очередь упражнения ко всем этапам. Готовые блоки сохраняются сразу; генерация идёт, пока страница открыта, и продолжается при следующем открытии.'}</p>
+  <ol class="gp">${PARTS.map(p=>`<li>${esc(p.title)}</li>`).join('')}</ol>
   <div class="tbtns">${btn('lstart','Начать тему',1)}</div>`;
  if(st.kind==='end')return lesSummary();
  if(st.kind==='part'&&L.view==='th')return lesTheory(st);
@@ -1427,7 +1479,7 @@ $('list').addEventListener('keydown',e=>{if(e.target.id!=='din'||e.key!=='Enter'
 const DVN={ok:['верно','ok'],typo:['описка','ok'],bad:['ошибка','bad'],skip:['подсказка','bad']};
 
 /* ===== Переключатель режима ===== */
-function setApp(a){if(S.app==='dlg'&&a!=='dlg')auStop();S.app=a;S.q='';$('q').value='';
+function setApp(a){resetGrammarKeyboard?.();if(S.app==='dlg'&&a!=='dlg')auStop();S.app=a;S.q='';$('q').value='';
  $('dictbars').hidden=a!=='dict';$('grambars').hidden=a!=='gram';const T=a==='train'||a==='rev'||a==='wk',DL=a==='dlg';$('trainbars').hidden=!T;$('rtabbar').hidden=a!=='rev';$('dlgbars').hidden=!DL;const PG=a==='prog'||a==='stat';$('q').hidden=T||DL||PG;$('tsp').hidden=!(T||DL||PG);
  $('mb').textContent=({dict:'Словарь',gram:'Грамматика',train:'Тема',rev:'Повторение',dlg:'Диалог',prog:'Прогресс',stat:'Статистика',wk:'Плохо помню'})[a]+' ▾';
  $('mm').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===a));
