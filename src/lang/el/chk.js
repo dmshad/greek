@@ -68,13 +68,22 @@ const CHK=(()=>{
   let a=norm(raw);
   const V=[];for(const t of [item.ko,...(item.alt||[])])for(const x of expand(t))if(!V.includes(x))V.push(x);
   // В этих уроках подлежащее выражено существительным, а τρεις не глагол на -εις.
-  const explicitSubject=item.t==='g15'||item.t==='g17';
+  const explicitSubject=item.t==='g15'||item.t==='g17'||item.t==='g21';
   if(explicitSubject){
    // Дополнительные переводы принимаем только в соответствующем контексте.
    const alternatives={'επιστρέφουν':'γυρίζουν','ζουν':'μένουν','μελετούν':'μαθαίνουν',
     'μητέρεσ':'μαμάδεσ','μάνεσ':'μαμάδεσ','μαμά':'μητέρα','μάνα':'μητέρα'};
-   alternatives[item.ko.includes('φορτιστές')?'λειτουργούν':'εργάζονται']='δουλεύουν';
+   if(item.t==='g21'){
+    // В теме 21 работают только приборы. Остальные синонимы не требуются для ответа.
+    Object.assign(alternatives,{'λειτουργούν':'δουλεύουν','λειτουργεί':'δουλεύει','αναζητούν':'ψάχνουν','αναζητεί':'ψάχνει','αναζητά':'ψάχνει'});
+   }else alternatives[item.ko.includes('φορτιστές')?'λειτουργούν':'εργάζονται']='δουλεύουν';
    let equivalent=a.split(' ').map(w=>alternatives[w]||w).join(' ');
+   if(item.t==='g21'){
+    equivalent=equivalent.replace(/στο υπνοδωμάτιο/g,'στην κρεβατοκάμαρα').replace(/του υπνοδωματίου/g,'τησ κρεβατοκάμαρασ')
+      .replace(/φύλλα χαρτιού/g,'χαρτιά').replace(/φύλλο χαρτιού/g,'χαρτί');
+    if(/на (столе|стуле|диване|кровати|стене|доске|листе)/i.test(item.ru))
+     equivalent=equivalent.replace(/(^| )πάνω (?=στ)/g,'$1');
+   }
    if(item.ko.includes('πίνακ'))equivalent=equivalent.replace(/(^| )σχολικοί (?=πίνακε[σς]|πίνακέ[σς])/g,'$1');
    if(V.includes(equivalent))return {v:'ok',kind:'exact',best:a};
   }

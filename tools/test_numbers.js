@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const D = require('../content/el/data.json');
 const core = fs.readFileSync('src/core/app.js','utf8');
 const section = (start,end) => core.slice(core.indexOf(start),core.indexOf(end,core.indexOf(start)));
-for(const id of ['g15','g17','g19']){
+for(const id of ['g15','g17','g19','g21']){
 const CURG = D.grammar.find(g=>g.id===id);
 const position = D.course.findIndex(s=>s.id==='w16');
 const vocab = D.course[position];
@@ -75,12 +75,25 @@ if(id==='g19'){
   }
   assert.notEqual(CHK.check(BANK.item(tasks[20],id),'Εσύ '+BANK.show(tasks[20].ko)).v,'ok');
 }
+if(id==='g21'){
+  assert.deepEqual(D.course.slice(18,21).map(s=>s.id),['g19','w20','g21']);
+  const furniture=D.course[19];
+  assert.equal(furniture.b.length,4);
+  for(const b of furniture.b)assert.equal(D.words.filter(w=>w.block===b&&w.tr&&w.ex.length).length,5);
+  assert.ok(!D.course[20].b);
+  for(const [n,answer] of [[4,'Οι καθρέπτες είναι στο υπνοδωμάτιο'],[33,'Τα φώτα στο σπίτι δεν λειτουργούν'],[42,'Τα φύλλα χαρτιού είναι στον φάκελο'],[61,'Ένα ρολόι δεν λειτουργεί'],[77,'Δύο κινητά τηλέφωνα είναι στο υπνοδωμάτιο']]){
+    assert.equal(CHK.check(BANK.item(tasks[n-1],id),answer).v,'ok',answer);
+  }
+  for(const [n,answer] of [[16,'Εσύ τρεις καναπέδες'],[40,'Τα κινητά δεν εργάζονται'],[61,'Ένα ρολόι δεν δουλεύουν']]){
+    assert.notEqual(CHK.check(BANK.item(tasks[n-1],id),answer).v,'ok',answer);
+  }
+}
 let correct=0,errors=0;
 for(const x of tasks){
   const item=BANK.item(x,id);
   if(item.ko.includes('γυρίζουν'))assert.equal(CHK.check(item,item.ko.replace('γυρίζουν','επιστρέφουν')).v,'ok');
   if(item.ko.includes('δουλεύουν')){
-    const synonym=item.ko.includes('φορτιστές')?'λειτουργούν':'εργάζονται';
+    const synonym=id==='g21'||item.ko.includes('φορτιστές')?'λειτουργούν':'εργάζονται';
     assert.equal(CHK.check(item,item.ko.replace('δουλεύουν',synonym)).v,'ok');
   }
   for(const pattern of item.alt)for(const a of CHK.expand(pattern,800,true)){

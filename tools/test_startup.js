@@ -498,3 +498,21 @@ start({},'g17',read=>{
   });
 });
 console.log('Home vocabulary, genitive and table visibility OK');
+
+start({},'g19',read=>{
+  assert.ok(read("COURSE.set('w20')"));
+  start(JSON.parse(read('JSON.stringify(ST)')),'w20',home=>{
+    assert.equal(home('CURW.map(a=>a.length).join()'),'5,5,5,5');
+    assert.match(home('wIntroHTML(STG.s0)'),/κρεβάτι/);
+    const plural="D.tables.find(t=>t.n===4).parts.some(p=>p.after===21)";
+    assert.equal(home(plural),false);
+    assert.ok(home("COURSE.set('g21')"));
+    start(JSON.parse(home('JSON.stringify(ST)')),'g21',lesson=>{
+      assert.equal(lesson('TREADY && CURG.n'),21);
+      assert.equal(lesson(plural),true);
+      assert.equal(lesson('CURW.length'),0);
+      assert.equal(lesson('lesStatic(lesS("q1"),0)[0].ru'),'Диваны в гостиной.');
+    });
+  });
+});
+console.log('Household items, special plurals and table visibility OK');
