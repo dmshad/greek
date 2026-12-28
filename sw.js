@@ -1,4 +1,4 @@
-const VERSION='2026-12-27.4';
+const VERSION='2026-12-27.5';
 const CACHE='el-'+VERSION;
 const FILES=['./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil((async()=>{

@@ -430,5 +430,29 @@ start({},'g17',read=>{
   assert.equal(read('focus();events.touchmove();settle();moves.length'),1);
   assert.equal(read('focus();document.activeElement=null;settle();moves.length'),1);
   assert.equal(read('timers.size'),0);
+  read(`
+    LES().started=true;lesGo('q1','ex');
+    const frames=[];
+    requestAnimationFrame=fn=>frames.push(fn);
+    Object.assign(input,{style:{height:'56px'},dataset:{k:'0'},value:'τρεις',
+      closest:q=>q==='#gcard .gin'?input:null});
+    document.activeElement=input;
+    function type(height,bottom){
+      input.scrollHeight=height-2;edge=bottom;
+      for(const fn of $('list').listeners.input)fn({target:input});
+      for(const fn of frames.splice(0))fn();
+      settle();
+      return moves.join();
+    }
+    moves.length=0;view.offsetTop=20;
+  `);
+  assert.equal(read('type(56,488)'), '');
+  assert.equal(read('type(90,514)'), ''); // extra line still fits
+  assert.equal(read('type(124,548)'), '40'); // 28 px covered + 12 px gap
+  assert.equal(read('type(124,548)'), '40'); // no new line, no second scroll
+  assert.equal(read('type(90,530)'), '40'); // deleting text never pulls the page back
+  assert.equal(read('type(158,576)'), '40,68'); // multiline paste
+  assert.equal(read('document.activeElement=null;type(192,600)'), '40,68');
+  assert.equal(read('LS().ans[0][0]'),'τρεις');
 });
-console.log('Topic introductions, plural examples and single keyboard adjustment OK');
+console.log('Topic introductions, plural examples and keyboard and line wrapping OK');

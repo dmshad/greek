@@ -842,11 +842,7 @@ function watchGrammarKeyboard(){
  function reveal(){
   const input=field;
   cancel();
-  if(!input||input!==document.activeElement||viewport.scale!==1)return;
-  const buttons=input.nextElementSibling;
-  const edge=buttons?.classList.contains('tbtns')?buttons:input;
-  const hidden=edge.getBoundingClientRect().bottom-viewport.offsetTop-viewport.height;
-  if(hidden>1)window.scrollBy(0,Math.ceil(hidden)+12);
+  revealGrammarButtons(input);
  }
  function schedule(){
   clearTimeout(timer);
@@ -863,7 +859,22 @@ function watchGrammarKeyboard(){
  list.addEventListener('focusout',e=>{if(e.target===field)cancel();});
 }
 watchGrammarKeyboard();
-function fitTA(){document.querySelectorAll('#gcard textarea.gin').forEach(t=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px';});}
+function revealGrammarButtons(input){
+ const viewport=window.visualViewport;
+ if(!input||input!==document.activeElement||!viewport||viewport.scale!==1)return;
+ const buttons=input.nextElementSibling;
+ const edge=buttons?.classList.contains('tbtns')?buttons:input;
+ const hidden=edge.getBoundingClientRect().bottom-viewport.offsetTop-viewport.height;
+ if(hidden>1)window.scrollBy(0,Math.ceil(hidden)+12);
+}
+function fitGrammarAnswer(input){
+ const previous=parseFloat(input.style.height);
+ input.style.height='auto';
+ const height=input.scrollHeight+2;
+ input.style.height=height+'px';
+ return height>previous;
+}
+function fitTA(){document.querySelectorAll('#gcard textarea.gin').forEach(fitGrammarAnswer);}
 const tk=t0=>`<span id="gtk" data-t0="${t0}">${sec2(t0)}</span>`;
 // Первая попытка хранится отдельно от разбора ошибок, в том числе при перезагрузке.
 function grammarCard(s){return s.card||={marks:[],shown:false};}
@@ -1064,7 +1075,10 @@ $('list').addEventListener('click',e=>{if(!$('gcard'))return;const b=e.target.cl
   if(a==='gcopy'){const t=$('gsum');t.select();try{navigator.clipboard.writeText(t.value).then(()=>{b.textContent='Скопировано';},()=>{b.textContent='Выдели и скопируй вручную';});}catch(x){b.textContent='Выдели и скопируй вручную';}return;}
   return;}
  const t=e.target.closest('#gcard [data-say]');if(t)say(t.dataset.say);});
-$('list').addEventListener('input',e=>{const x=e.target.closest('#gcard .gin');if(!x)return;x.style.height='auto';x.style.height=x.scrollHeight+2+'px';const s=EXA();if(!s)return;
+$('list').addEventListener('input',e=>{const x=e.target.closest('#gcard .gin');if(!x)return;
+ // Перенос строки меняет высоту поля, но не размеры видимой области.
+ if(fitGrammarAnswer(x))requestAnimationFrame(()=>revealGrammarButtons(x));
+ const s=EXA();if(!s)return;
  setCardAnswer(s,grammarCard(s),+x.dataset.k,x.value);
  const c=$('gchk');if(c)c.disabled=!x.value.trim();});
 $('list').addEventListener('change',e=>{if(e.target.closest('#gcard .gin'))saveST();});
