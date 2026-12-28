@@ -46,7 +46,7 @@ async function testBanner(){
  assert.match(replaced,/^\/greek\/\?u=/);
  window.APPV=version;await manual();
  assert.match(nodes.updateStatus.textContent,/последняя/);
- v='2026-12-27.10';events.windowonline();await flush();
+ window.APPV='2026-12-27.9';v='2026-12-27.10';events.windowonline();await flush();
  assert.ok(nodes.updlabel.textContent.includes(v));
 }
 async function testCache(){

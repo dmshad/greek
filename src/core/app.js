@@ -856,7 +856,15 @@ function watchGrammarKeyboard(){
   window.addEventListener('wheel',cancel,{passive:true});
   schedule();
  });
- list.addEventListener('focusout',e=>{if(e.target===field)cancel();});
+ list.addEventListener('focusout',e=>{
+  if(e.target===field)cancel();
+  if(!e.target.matches('#gcard .gin'))return;
+  // Не сдвигаем кнопку между снятием фокуса и кликом по ней.
+  const card=$('gcard');
+  setTimeout(()=>{
+   if(card&&card.contains(e.target)&&document.activeElement!==e.target)card.style.marginBottom='';
+  },350);
+ });
 }
 watchGrammarKeyboard();
 function revealGrammarButtons(input){
@@ -864,8 +872,23 @@ function revealGrammarButtons(input){
  if(!input||input!==document.activeElement||!viewport||viewport.scale!==1)return;
  const buttons=input.nextElementSibling;
  const edge=buttons?.classList.contains('tbtns')?buttons:input;
- const hidden=edge.getBoundingClientRect().bottom-viewport.offsetTop-viewport.height;
- if(hidden>1)window.scrollBy(0,Math.ceil(hidden)+12);
+ // На iPhone плавающая панель со стрелками может перекрывать нижнюю
+ // часть visualViewport. Оставляем под неё 60 CSS-пикселей только с клавиатурой.
+ const layoutHeight=document.documentElement.clientHeight;
+ const iphone=/iPhone|iPod/.test(window.navigator?.userAgent||'');
+ const toolbar=iphone&&layoutHeight-viewport.height>120?60:0;
+ const bottom=edge.getBoundingClientRect().bottom;
+ const hidden=bottom-viewport.offsetTop-viewport.height+toolbar;
+ if(hidden<=1)return;
+ const dy=Math.ceil(hidden)+12;
+ // Короткая страница без запаса снизу не прокручивается даже с клавиатурой.
+ // Добавляем место вне карточки до scrollBy, не меняя положение поля ввода.
+ const card=$('gcard');
+ if(card&&layoutHeight){
+  const space=Math.max(0,Math.ceil(layoutHeight-bottom+dy));
+  card.style.marginBottom=space+'px';
+ }
+ window.scrollBy(0,dy);
 }
 function fitGrammarAnswer(input){
  const previous=parseFloat(input.style.height);
@@ -954,7 +977,7 @@ function blockHTML(s,title,foot){if(s.kind==='les'&&!s.bl[s.bi]){const x=lesStat
  return h+'</details>'+foot;}
 function tplK(x){const t=x.bid&&x.alt&&x.alt[0]&&x.alt[0].includes('(')?x.alt[0]:x.ko;return String(t).replace(/\[([^\]|]*)(\|[^\]]*)?\]/g,'$1');}
 function exUpd(){if(!exMode()||!$('gcard'))return;clearInterval(GR.tick);GR.tick=null;
- const h=S.app==='rev'?revHTML():lesHTML();$('gcard').innerHTML=h;fitTA();
+ const h=S.app==='rev'?revHTML():lesHTML();$('gcard').style.marginBottom='';$('gcard').innerHTML=h;fitTA();
  if($('gtk'))GR.tick=setInterval(()=>{const e=$('gtk');if(e)e.textContent=sec2(+e.dataset.t0);else{clearInterval(GR.tick);GR.tick=null;}},1000);hh();}
 function revHTML(){const s=GS();
  $('tdir').hidden=false;$('tdir').textContent=ST.grd==='kr'?'ГРЕ → РУС':ST.grd==='au'?'🔊 НА СЛУХ':'РУС → ГРЕ';if(ST.grd==='au')return auRevHTML(s);$('tcnt').textContent=s?'Блок '+(s.bi+1)+' / '+s.plan.length:'';

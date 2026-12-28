@@ -454,5 +454,29 @@ start({},'g17',read=>{
   assert.equal(read('type(158,576)'), '40,68'); // multiline paste
   assert.equal(read('document.activeElement=null;type(192,600)'), '40,68');
   assert.equal(read('LS().ans[0][0]'),'τρεις');
+
+  // iPhone screenshot at 3x: keyboard begins at 594, floating toolbar at 536.
+  // Limit scroll to the actual document height, as on a short page in Safari.
+  read(`
+    window.navigator={userAgent:'iPhone'};
+    document.documentElement.clientHeight=912;
+    document.activeElement=input;
+    view.height=594;view.offsetTop=20;
+    moves.length=0;
+    window.scrollBy=(x,y)=>{
+      const room=Math.max(0,edge+40+(parseFloat($('gcard').style.marginBottom)||0)-912);
+      const actual=Math.min(y,room);
+      moves.push(actual);edge-=actual;
+      events.scroll?.();events.resize?.();
+    };
+  `);
+  assert.equal(read('type(56,530);type(90,546)'), '');
+  assert.equal(read('type(124,598)'), '56');
+  assert.equal(read('edge-view.offsetTop'),522);
+  assert.equal(read('type(158,edge+34)'), '56,34');
+  assert.equal(read('type(158,edge)'), '56,34');
+  assert.equal(read('edge-view.offsetTop'),522);
+  assert.equal(read("exUpd();$('gcard').style.marginBottom"),'');
+  assert.equal(read('view.height=912;view.offsetTop=0;type(192,888)'), '56,34');
 });
 console.log('Topic introductions, plural examples and keyboard and line wrapping OK');
