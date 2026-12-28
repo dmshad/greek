@@ -480,3 +480,21 @@ start({},'g17',read=>{
   assert.equal(read('view.height=912;view.offsetTop=0;type(192,888)'), '56,34');
 });
 console.log('Topic introductions, plural examples and keyboard and line wrapping OK');
+
+start({},'g17',read=>{
+  assert.ok(read("COURSE.set('w18')"));
+  start(JSON.parse(read('JSON.stringify(ST)')),'w18',home=>{
+    assert.equal(home('CURW.map(a=>a.length).join()'),'5,5,5,5');
+    assert.match(home('wIntroHTML(STG.s0)'),/σπίτι/);
+    const genitive="D.tables.find(t=>t.n===4).parts.some(p=>p.title.startsWith('Родительный'))";
+    assert.equal(home(genitive),false);
+    assert.ok(home("COURSE.set('g19')"));
+    start(JSON.parse(home('JSON.stringify(ST)')),'g19',lesson=>{
+      assert.equal(lesson('TREADY && CURG.n'),19);
+      assert.equal(lesson(genitive),true);
+      assert.equal(lesson('CURW.length'),0);
+      assert.equal(lesson('lesStatic(lesS("q1"),0)[0].ru'),'Дом соседа');
+    });
+  });
+});
+console.log('Home vocabulary, genitive and table visibility OK');

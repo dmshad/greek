@@ -80,7 +80,21 @@ const CHK=(()=>{
   }
   if(V.includes(a))return {v:'ok',kind:'exact',best:a};
   // местоимение-подлежащее εγώ, εσύ, εμείς, εσείς можно добавить (в начале части фразы или в конце), если лицо глагола совпадает
-  if(!explicitSubject){const s2=dropPron(a,item.ru);if(s2!==null){if(V.includes(s2))return {v:'ok',kind:'exact',best:s2};a=s2;}}
+  if(item.t==='g19'){
+   // В этой теме все личные подлежащие восстанавливаются по русскому условию.
+   const pron=/^я /i.test(item.ru)?'εγώ':/^мы /i.test(item.ru)?'εμείσ':/^он /i.test(item.ru)?'αυτόσ':null;
+   const synonyms={'ζουν':'μένουν','ζει':'μένει','μάνα':'μαμά','εργάζεται':'δουλεύει','γνωρίζω':'ξέρω','γνωρίζει':'ξέρει','μελετούν':'μαθαίνουν','μελετά':'μαθαίνει','αναζητώ':'ψάχνω','αναζητούμε':'ψάχνουμε'};
+   const words=a.split(' ').map(w=>synonyms[w]||w);
+   const pos=pron?words.indexOf(pron):-1;
+   const verb=V[0].split(' ')[0];
+   const edge=pos===0||pos===words.length-1;
+   const nearVerb=(pos===1&&words[0]===verb)||(pos===words.length-2&&words.at(-1)===verb);
+   if(pos>=0&&(edge||nearVerb))words.splice(pos,1);
+   const equivalent=words.join(' ');
+   if(V.includes(equivalent))return {v:'ok',kind:'exact',best:a};
+   if(edge)a=equivalent;
+  }
+  if(!explicitSubject&&item.t!=='g19'){const s2=dropPron(a,item.ru);if(s2!==null){if(V.includes(s2))return {v:'ok',kind:'exact',best:s2};a=s2;}}
   const an=nsp(a);
   for(const x of V)if(nsp(x)===an)return {v:'typo',kind:'space',best:x,note:'Только пробелы.'};
   // В эталоне форму артикля уже выбрала nu() по следующему слову.

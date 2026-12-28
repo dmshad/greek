@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const D = require('../content/el/data.json');
 const core = fs.readFileSync('src/core/app.js','utf8');
 const section = (start,end) => core.slice(core.indexOf(start),core.indexOf(end,core.indexOf(start)));
-for(const id of ['g15','g17']){
+for(const id of ['g15','g17','g19']){
 const CURG = D.grammar.find(g=>g.id===id);
 const position = D.course.findIndex(s=>s.id==='w16');
 const vocab = D.course[position];
@@ -41,7 +41,7 @@ const api=vm.runInNewContext([
   blockHTML:(s,title,foot)=>foot,exSave:noop,saveST:noop,scrollTo:noop,exUpd:noop});
 const {CHK,BANK}=api;
 const tasks=BANK.all(id);
-const count=id==='g15'?90:60;
+const count=id==='g17'?60:90;
 assert.equal(tasks.length,count);
 assert.ok(tasks.every(t=>!/[α-ω]/.test(t.ru)));
 assert.equal(CURG.parts.length,count/30);
@@ -63,6 +63,17 @@ if(id==='g17'){
   assert.equal(new Set(forms).size,8);
   for(const form of new Set(forms))assert.ok(forms.filter(w=>w===form).length>=3);
   assert.notEqual(CHK.check(BANK.item(tasks[0],id),'Εσύ τρεις σκύλοι').v,'ok');
+}
+if(id==='g19'){
+  assert.deepEqual(D.course.slice(16,19).map(s=>s.id),['g17','w18','g19']);
+  const home=D.course[17];
+  assert.equal(home.b.length,4);
+  for(const b of home.b)assert.equal(D.words.filter(w=>w.block===b&&w.tr&&w.ex.length).length,5);
+  assert.ok(!D.course[18].b);
+  for(const [n,answer] of [[7,'Εγώ βλέπω τον σκύλο του οδηγού'],[21,'Τρεις φίλοι του γείτονα ζουν σε μια πολυκατοικία'],[26,'Αυτός ανοίγει την πόρτα του γείτονα'],[27,'Πληρώνουμε εμείς το ενοίκιο του πατέρα'],[52,'Η κόρη της γειτόνισσας έχει χελώνα']]){
+    assert.equal(CHK.check(BANK.item(tasks[n-1],id),answer).v,'ok',answer);
+  }
+  assert.notEqual(CHK.check(BANK.item(tasks[20],id),'Εσύ '+BANK.show(tasks[20].ko)).v,'ok');
 }
 let correct=0,errors=0;
 for(const x of tasks){
