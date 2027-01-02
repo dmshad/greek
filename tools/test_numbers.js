@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const D = require('../content/el/data.json');
 const core = fs.readFileSync('src/core/app.js','utf8');
 const section = (start,end) => core.slice(core.indexOf(start),core.indexOf(end,core.indexOf(start)));
-for(const id of ['g15','g17','g19','g21']){
+for(const id of ['g15','g17','g19','g21','g23']){
 const CURG = D.grammar.find(g=>g.id===id);
 const position = D.course.findIndex(s=>s.id==='w16');
 const vocab = D.course[position];
@@ -41,7 +41,7 @@ const api=vm.runInNewContext([
   blockHTML:(s,title,foot)=>foot,exSave:noop,saveST:noop,scrollTo:noop,exUpd:noop});
 const {CHK,BANK}=api;
 const tasks=BANK.all(id);
-const count=id==='g17'?60:90;
+const count=id==='g17'?60:id==='g23'?120:90;
 assert.equal(tasks.length,count);
 assert.ok(tasks.every(t=>!/[α-ω]/.test(t.ru)));
 assert.equal(CURG.parts.length,count/30);
@@ -85,6 +85,19 @@ if(id==='g21'){
     assert.equal(CHK.check(BANK.item(tasks[n-1],id),answer).v,'ok',answer);
   }
   for(const [n,answer] of [[16,'Εσύ τρεις καναπέδες'],[40,'Τα κινητά δεν εργάζονται'],[61,'Ένα ρολόι δεν δουλεύουν']]){
+    assert.notEqual(CHK.check(BANK.item(tasks[n-1],id),answer).v,'ok',answer);
+  }
+}
+if(id==='g23'){
+  assert.deepEqual(D.course.slice(20,23).map(s=>s.id),['g21','w22','g23']);
+  const food=D.words.filter(w=>D.course[21].b.includes(w.block));
+  assert.equal(food.length,20);
+  assert.ok(food.every(w=>w.ex.length&&w.tr&&!/[α-ω]/i.test(w.ru+(w.hintRK||''))));
+  assert.ok(!D.course[22].b);
+  for(const [n,answer] of [[10,'Η αδελφή βλέπει τα σκυλιά'],[31,'Εγώ παίρνω τις τομάτες'],[48,'Η μητέρα φτιάχνει τον μουσακά'],[72,'Εσύ προσθέτεις το ελαιόλαδο στα λαχανικά'],[83,'Τα κρεβάτια είναι στα υπνοδωμάτια'],[99,'Τα αγόρια επιστρέφουν σπίτι'],[111,'Τα παιδιά κάνουν τα μαθήματά τους'],[118,'Οι σερβιτόρες φέρνουν τα πιάτα']]){
+    assert.equal(CHK.check(BANK.item(tasks[n-1],id),answer).v,'ok',answer);
+  }
+  for(const [n,answer] of [[1,'Εσύ περιμένω τους φίλους'],[1,'Περιμένω τους φίλοι'],[3,'Ψάχνουμε στις δασκάλες'],[10,'Η αδερφή βλέπει τα σκύλους'],[61,'Δίνω το ψωμί τα παιδιά'],[91,'Εγώ οι δάσκαλοι φεύγουν']]){
     assert.notEqual(CHK.check(BANK.item(tasks[n-1],id),answer).v,'ok',answer);
   }
 }

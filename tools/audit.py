@@ -21,7 +21,8 @@ def toks(s):
     return [t for t in re.findall(r"[\w']+", s or '') if GR.search(t)]
 
 # --- что считается пройденным к теме n ---
-ART = {5: 'ο η το', 8: 'οι τα', 9: 'ένας μία μια ένα έναν', 13: 'τον την τη το στον στην στη στο σε'}
+ART = {5: 'ο η το', 8: 'οι τα', 9: 'ένας μία μια ένα έναν', 13: 'τον την τη το στον στην στη στο σε',
+       23: 'τους τις τα στους στις στα'}
 FIXED = {   # служебные формы, вводимые грамматикой
     5: 'είμαι είσαι είναι είμαστε είστε είσαστε',
     9: 'έχω έχεις έχει έχουμε έχετε έχουν έχουνε',
@@ -81,10 +82,10 @@ def vocabulary(n):
         for word, variants in getattr(importlib.import_module(f't{t:02d}'), 'VOCAB_FORMS', {}).items():
             assert word in lemmas, f'Т{t}: «{word}» не было в предыдущих словарных темах'
             forms.update(bare(x) for x in variants)
-    # Служебные слова и артикли, объяснённые в грамматике прошлых уроков.
+    # Служебные слова и артикли, объяснённые в прошлых уроках и при введении винительного множественного.
     for source in (ART, FIXED):
         for topic, words in source.items():
-            if topic < n: forms.update(bare(w) for w in words.split())
+            if topic < n or topic == n == PL_ACC: forms.update(bare(w) for w in words.split())
     forms.update(bare(w) for w in 'πού δεν μου σου του της μας σας τους'.split())
     return add_lemmas(forms, rows, n, notes=False)
 

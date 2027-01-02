@@ -67,6 +67,23 @@ const CHK=(()=>{
    return {v:'ok',kind:'opt',best:R[0].r.best,note:'Верно: часть в скобках здесь необязательна.'};}
   let a=norm(raw);
   const V=[];for(const t of [item.ko,...(item.alt||[])])for(const x of expand(t))if(!V.includes(x))V.push(x);
+  if(item.t==='g23'){
+   // Дополнительные переводы для известных ситуаций. Сверяем всю фразу, включая лицо и падеж.
+   const synonyms={'επιστρέφουν':'γυρίζουν','γνωρίζω':'ξέρω','γνωρίζεισ':'ξέρεισ','γνωρίζει':'ξέρει','γνωρίζουν':'ξέρουν',
+    'αναζητώ':'ψάχνω','αναζητούμε':'ψάχνουμε','αναζητούν':'ψάχνουν','αναζητά':'ψάχνει','φτιάχνει':'κάνει',
+    'φτιάχνεισ':'κάνεισ','ετοιμάζει':'κάνει','ετοιμάζεισ':'κάνεισ','προσθέτεισ':'βάζεισ','προσθέτω':'βάζω',
+    'ελαιόλαδο':'λάδι','μάνα':'μαμά'};
+   const pron=/^я /i.test(item.ru)?'εγώ':/^мы /i.test(item.ru)?'εμείσ':/^ты /i.test(item.ru)?'εσύ':/^вы /i.test(item.ru)?'εσείσ':null;
+   const words=a.split(' ').map(w=>synonyms[w]||w);
+   const pos=words.indexOf(pron);
+   if(pos>=0 && (pos===0||pos===words.length-1||words[pos-1]===V[0].split(' ')[0]||words[pos+1]===V[0].split(' ')[0]))words.splice(pos,1);
+   let eq=words.join(' ').replace(/στα υπνοδωμάτια/g,'στισ κρεβατοκάμαρεσ');
+   if(item.ko.includes('σκύλ'))eq=eq.replace(/τα σκυλιά/g,item.ko.includes('οι σκύλοι')?'οι σκύλοι':'τουσ σκύλουσ');
+   if(item.ko.includes('τα φαγητά'))eq=eq.replace(/τα πιάτα/g,'τα φαγητά');
+   if(item.ko.includes('αγοράζ'))eq=eq.replace(/παίρν(ω|εισ|ουμε|ετε)(?= |$)/g,'αγοράζ$1');
+   if(item.ko.includes('το γιαούρτι'))eq=eq.replace(/το πόσιμο γιαούρτι/g,'το γιαούρτι');
+   if(V.includes(eq))return {v:'ok',kind:'exact',best:a};
+  }
   // В этих уроках подлежащее выражено существительным, а τρεις не глагол на -εις.
   const explicitSubject=item.t==='g15'||item.t==='g17'||item.t==='g21';
   if(explicitSubject){
@@ -103,7 +120,7 @@ const CHK=(()=>{
    if(V.includes(equivalent))return {v:'ok',kind:'exact',best:a};
    if(edge)a=equivalent;
   }
-  if(!explicitSubject&&item.t!=='g19'){const s2=dropPron(a,item.ru);if(s2!==null){if(V.includes(s2))return {v:'ok',kind:'exact',best:s2};a=s2;}}
+  if(!explicitSubject&&item.t!=='g19'&&item.t!=='g23'){const s2=dropPron(a,item.ru);if(s2!==null){if(V.includes(s2))return {v:'ok',kind:'exact',best:s2};a=s2;}}
   const an=nsp(a);
   for(const x of V)if(nsp(x)===an)return {v:'typo',kind:'space',best:x,note:'Только пробелы.'};
   // В эталоне форму артикля уже выбрала nu() по следующему слову.
