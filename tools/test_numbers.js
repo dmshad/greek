@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const D = require('../content/el/data.json');
 const core = fs.readFileSync('src/core/app.js','utf8');
 const section = (start,end) => core.slice(core.indexOf(start),core.indexOf(end,core.indexOf(start)));
-for(const id of ['g15','g17','g19','g21','g23']){
+for(const id of ['g15','g17','g19','g21','g23','g25']){
 const CURG = D.grammar.find(g=>g.id===id);
 const position = D.course.findIndex(s=>s.id==='w16');
 const vocab = D.course[position];
@@ -41,9 +41,12 @@ const api=vm.runInNewContext([
   blockHTML:(s,title,foot)=>foot,exSave:noop,saveST:noop,scrollTo:noop,exUpd:noop});
 const {CHK,BANK}=api;
 const tasks=BANK.all(id);
-const count=id==='g17'?60:id==='g23'?120:90;
+const count=id==='g17'?60:['g23','g25'].includes(id)?120:90;
 assert.equal(tasks.length,count);
-assert.ok(tasks.every(t=>!/[α-ω]/.test(t.ru)));
+for(const t of tasks){
+  const prompt=id==='g25'?t.ru.replace(/^\(Прочитай вслух «[α-ωάέήίόύώ]+»\.\) /,''):t.ru;
+  assert.doesNotMatch(prompt,/[α-ω]/i);
+}
 assert.equal(CURG.parts.length,count/30);
 assert.equal(new Set(tasks.map(x=>x.ru)).size,count);
 assert.equal(new Set(tasks.map(x=>BANK.show(x.ko))).size,count);
@@ -101,12 +104,25 @@ if(id==='g23'){
     assert.notEqual(CHK.check(BANK.item(tasks[n-1],id),answer).v,'ok',answer);
   }
 }
+if(id==='g25'){
+  assert.deepEqual(D.course.slice(22,25).map(s=>s.id),['g23','w24','g25']);
+  const cafe=D.words.filter(w=>D.course[23].b.includes(w.block));
+  assert.equal(cafe.length,20);
+  assert.ok(cafe.every(w=>w.ex.length&&w.tr&&!/[α-ω]/i.test(w.ru+(w.hintRK||''))));
+  assert.ok(!D.course[24].b);
+  for(const [n,answer] of [[1,'Εσύ με βλέπεις;'],[8,'Ο αστυνομικός μάς βλέπει'],[8,'Ο αστυνομικός μας βλέπει'],[51,'Ψάχνω τη ζάχαρη. Τη βρίσκεις στο ντουλάπι;'],[53,'Εγώ παίρνω το μενού. Εγώ το διαβάζω.'],[68,'Οι τηλεοράσεις λειτουργούν. Τις αγοράζουμε.'],[91,'Εσείς με καταλαβαίνετε; Θα ήθελα ένα μενού.'],[105,'Βλέπετε τα μενού; Τα διαβάζουμε.']]){
+    assert.equal(CHK.check(BANK.item(tasks[n-1],id),answer).v,'ok',answer);
+  }
+  for(const [n,answer] of [[1,'Εγώ με βλέπεις'],[1,'Με εσύ βλέπεις'],[2,'Περιμένω σε'],[53,'Παίρνω το μενού. Τον διαβάζω.'],[53,'Παίρνω τον κατάλογο. Το διαβάζω.'],[105,'Βλέπετε τα μενού; Τους διαβάζουμε.']]){
+    assert.notEqual(CHK.check(BANK.item(tasks[n-1],id),answer).v,'ok',answer);
+  }
+}
 let correct=0,errors=0;
 for(const x of tasks){
   const item=BANK.item(x,id);
   if(item.ko.includes('γυρίζουν'))assert.equal(CHK.check(item,item.ko.replace('γυρίζουν','επιστρέφουν')).v,'ok');
   if(item.ko.includes('δουλεύουν')){
-    const synonym=id==='g21'||item.ko.includes('φορτιστές')?'λειτουργούν':'εργάζονται';
+    const synonym=id==='g21'||id==='g25'||item.ko.includes('φορτιστές')?'λειτουργούν':'εργάζονται';
     assert.equal(CHK.check(item,item.ko.replace('δουλεύουν',synonym)).v,'ok');
   }
   for(const pattern of item.alt)for(const a of CHK.expand(pattern,800,true)){

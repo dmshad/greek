@@ -533,3 +533,21 @@ start({},'g21',read=>{
   });
 });
 console.log('Food, plural accusative and table visibility OK');
+
+start({},'g23',read=>{
+  assert.ok(read("COURSE.set('w24')"));
+  start(JSON.parse(read('JSON.stringify(ST)')),'w24',home=>{
+    assert.equal(home('CURW.map(a=>a.length).join()'),'5,5,5,5');
+    assert.match(home('wIntroHTML(STG.s0)'),/καφές/);
+    const plural="D.tables.find(t=>t.n===6).parts.some(p=>p.after===25)";
+    assert.equal(home(plural),false);
+    assert.ok(home("COURSE.set('g25')"));
+    start(JSON.parse(home('JSON.stringify(ST)')),'g25',lesson=>{
+      assert.equal(lesson('TREADY && CURG.n'),25);
+      assert.equal(lesson(plural),true);
+      assert.equal(lesson('CURW.length'),0);
+      assert.equal(lesson('lesStatic(lesS("q1"),0)[0].ru'),'Ты меня видишь?');
+    });
+  });
+});
+console.log('Cafe, object pronouns and table visibility OK');

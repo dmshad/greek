@@ -51,6 +51,47 @@ const CHK=(()=>{
  function check(item,ans){const r=check0(item,ans);if(r.best){const o=[item.ko,...(item.alt||[])].flatMap(x=>x?expand(x,800,true):[]).find(x=>norm(x)===r.best);r.best=o?(/^\(?\p{Lu}/u.test(item.ko)?o[0].toUpperCase()+o.slice(1):o):LANG.pretty(r.best);if(o&&(r.kind==='accent'||r.kind==='spelling'))r.note=LANG.wnote(ans,o)||r.note;
   // эталон для показа — с κι, если ученик написал κι (это не отличие)
   const raw=String(ans||'');if(/(^|\s)κι(?=\s|$)/i.test(raw)&&!/(^|\s)και(?=\s|$)/i.test(raw))r.best=r.best.replace(/(^|\s)(κ)αι(?=\s)/gi,'$1$2ι');}return r;}
+ // В теме 25 местоимение-подлежащее можно добавить к каждой реплике отдельно.
+ // Короткое дополнение и глагол должны остаться рядом.
+ function pronounLesson(item,a){
+  const subjects=item.ru.replace(/\([^)]*\)/g,'').split(/[.?]+/).filter(s=>s.trim()).map(s=>{
+   const first=s.replace(/^[\s—]+/,'').split(/\s/)[0].toLowerCase();
+   return ({я:'εγώ',ты:'εσύ',мы:'εμείσ',вы:'εσείσ'})[first];
+  });
+  const synonyms={'γνωρίζω':'ξέρω','γνωρίζεισ':'ξέρεισ','γνωρίζει':'ξέρει','γνωρίζετε':'ξέρετε','γνωρίζουν':'ξέρουν',
+   'αναζητώ':'ψάχνω','αναζητείσ':'ψάχνεισ','αναζητούμε':'ψάχνουμε','αναζητούν':'ψάχνουν','αναζητά':'ψάχνει',
+   'λειτουργούν':'δουλεύουν','προσθέτω':'βάζω','προσθέτουμε':'βάζουμε','προσθέτει':'βάζει','μάνα':'μαμά'};
+  let eq=a.split(' ').map(w=>synonyms[w]||w).join(' ');
+  // Кухонный шкаф и меню могут называться иначе. Замена меню меняет и местоимение.
+  eq=eq.replace(/στο ντουλάπι/g,'στην ντουλάπα');
+  if(eq.includes('μενού')){
+   if(item.ko.includes('διαβάζω')){
+    if(!eq.includes('το διαβάζω'))return false;
+    eq=eq.replace('το μενού','τον κατάλογο').replace('το διαβάζω','τον διαβάζω');
+   }else if(item.ko.includes('διαβάζουμε')){
+    if(!eq.includes('τα διαβάζουμε'))return false;
+    eq=eq.replace('τα μενού','τουσ καταλόγουσ').replace('τα διαβάζουμε','τουσ διαβάζουμε');
+   }else eq=eq.replace('ένα μενού','έναν κατάλογο').replace('το μενού','τον κατάλογο');
+  }
+  for(const pattern of [item.ko,...(item.alt||[])]){
+   const parts=pattern.split(/[.;]/).filter(s=>s.trim());
+   if(parts.length!==subjects.length)continue;
+   let tails=[eq];
+   for(let i=0;i<parts.length;i++){
+    const p=subjects[i],next=[];
+    for(const text of expand(parts[i]))for(const tail of tails){
+     for(const fragment of p?[text,p+' '+text,text+' '+p]:[text]){
+      if(tail===fragment)next.push('');
+      else if(tail.startsWith(fragment+' '))next.push(tail.slice(fragment.length+1));
+     }
+    }
+    tails=next;
+    if(!tails.length)break;
+   }
+   if(tails.includes(''))return true;
+  }
+  return false;
+ }
  function check0(item,ans){
   const raw=String(ans||'').trim();
   if(!raw||raw==='-')return {v:'bad',kind:'empty',best:expand(item.ko)[0]||'',note:''};
@@ -67,6 +108,7 @@ const CHK=(()=>{
    return {v:'ok',kind:'opt',best:R[0].r.best,note:'Верно: часть в скобках здесь необязательна.'};}
   let a=norm(raw);
   const V=[];for(const t of [item.ko,...(item.alt||[])])for(const x of expand(t))if(!V.includes(x))V.push(x);
+  if(item.t==='g25' && !V.includes(a) && pronounLesson(item,a))return {v:'ok',kind:'exact',best:a};
   if(item.t==='g23'){
    // Дополнительные переводы для известных ситуаций. Сверяем всю фразу, включая лицо и падеж.
    const synonyms={'επιστρέφουν':'γυρίζουν','γνωρίζω':'ξέρω','γνωρίζεισ':'ξέρεισ','γνωρίζει':'ξέρει','γνωρίζουν':'ξέρουν',
@@ -120,7 +162,7 @@ const CHK=(()=>{
    if(V.includes(equivalent))return {v:'ok',kind:'exact',best:a};
    if(edge)a=equivalent;
   }
-  if(!explicitSubject&&item.t!=='g19'&&item.t!=='g23'){const s2=dropPron(a,item.ru);if(s2!==null){if(V.includes(s2))return {v:'ok',kind:'exact',best:s2};a=s2;}}
+  if(!explicitSubject&&item.t!=='g19'&&item.t!=='g23'&&item.t!=='g25'){const s2=dropPron(a,item.ru);if(s2!==null){if(V.includes(s2))return {v:'ok',kind:'exact',best:s2};a=s2;}}
   const an=nsp(a);
   for(const x of V)if(nsp(x)===an)return {v:'typo',kind:'space',best:x,note:'Только пробелы.'};
   // В эталоне форму артикля уже выбрала nu() по следующему слову.
